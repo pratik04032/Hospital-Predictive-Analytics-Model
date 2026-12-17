@@ -1184,3 +1184,195 @@ export const LOS_READMISSION_SCATTER: LosReadmissionPoint[] = [
   { id: 'TH-10', hospitalBranch: 'Thane Hub', losDays: 12.1, readmissionProbPct: 77.9, riskTier: 'High', encounterCount: 480, clinicalProfile: 'Decompensated cirrhosis + hepatorenal overlap', icuSharePct: 59 },
 ];
 
+export interface RegionalHospitalPerformance {
+  branch: HospitalBranch;
+  zone: string;
+  testEncounters: number;
+  observedRate: number;
+  recallTpr: number;
+  fnrMissedRate: number;
+  fprFalseAlarmRate: number;
+  rocAuc: number;
+  brierScore: number;
+  ecePreCal: number;
+  ecePostCal: number;
+  psi: number;
+  status: 'Nominal' | 'Recalibrated';
+}
+
+export const REGIONAL_HOSPITAL_PERFORMANCE: RegionalHospitalPerformance[] = [
+  {
+    branch: 'Bandra West',
+    zone: 'Western Suburbs (Tertiary Cardiac & Renal)',
+    testEncounters: 23310,
+    observedRate: 0.157,
+    recallTpr: 0.579,
+    fnrMissedRate: 0.421,
+    fprFalseAlarmRate: 0.071,
+    rocAuc: 0.841,
+    brierScore: 0.092,
+    ecePreCal: 0.016,
+    ecePostCal: 0.006,
+    psi: 0.031,
+    status: 'Nominal',
+  },
+  {
+    branch: 'Andheri East',
+    zone: 'MIDC / Airport Corridor (Acute Trauma & Ortho)',
+    testEncounters: 21965,
+    observedRate: 0.140,
+    recallTpr: 0.568,
+    fnrMissedRate: 0.432,
+    fprFalseAlarmRate: 0.068,
+    rocAuc: 0.834,
+    brierScore: 0.094,
+    ecePreCal: 0.019,
+    ecePostCal: 0.007,
+    psi: 0.038,
+    status: 'Nominal',
+  },
+  {
+    branch: 'Dadar Central',
+    zone: 'South-Central Mumbai (Geriatric & Pulmonology)',
+    testEncounters: 18252,
+    observedRate: 0.152,
+    recallTpr: 0.574,
+    fnrMissedRate: 0.426,
+    fprFalseAlarmRate: 0.072,
+    rocAuc: 0.838,
+    brierScore: 0.091,
+    ecePreCal: 0.014,
+    ecePostCal: 0.005,
+    psi: 0.029,
+    status: 'Nominal',
+  },
+  {
+    branch: 'Thane Hub',
+    zone: 'Eastern Express Catchment (Metabolic & Infectious)',
+    testEncounters: 17250,
+    observedRate: 0.136,
+    recallTpr: 0.561,
+    fnrMissedRate: 0.439,
+    fprFalseAlarmRate: 0.064,
+    rocAuc: 0.826,
+    brierScore: 0.098,
+    ecePreCal: 0.041,
+    ecePostCal: 0.007,
+    psi: 0.064,
+    status: 'Recalibrated',
+  },
+];
+
+export interface RegionalCalibrationBin {
+  predictedPct: number;
+  idealPct: number;
+  bandraPostPct: number;
+  andheriPostPct: number;
+  dadarPostPct: number;
+  thanePostPct: number;
+  bandraPrePct: number;
+  andheriPrePct: number;
+  dadarPrePct: number;
+  thanePrePct: number;
+}
+
+export const REGIONAL_CALIBRATION_CURVES: RegionalCalibrationBin[] = [
+  {
+    predictedPct: 10,
+    idealPct: 10,
+    bandraPostPct: 10.4,
+    andheriPostPct: 9.7,
+    dadarPostPct: 10.2,
+    thanePostPct: 9.5,
+    bandraPrePct: 11.4,
+    andheriPrePct: 8.7,
+    dadarPrePct: 11.1,
+    thanePrePct: 13.6,
+  },
+  {
+    predictedPct: 20,
+    idealPct: 20,
+    bandraPostPct: 20.5,
+    andheriPostPct: 19.4,
+    dadarPostPct: 20.1,
+    thanePostPct: 19.3,
+    bandraPrePct: 21.6,
+    andheriPrePct: 18.2,
+    dadarPrePct: 21.2,
+    thanePrePct: 24.4,
+  },
+  {
+    predictedPct: 30,
+    idealPct: 30,
+    bandraPostPct: 30.6,
+    andheriPostPct: 29.5,
+    dadarPostPct: 30.2,
+    thanePostPct: 29.4,
+    bandraPrePct: 31.8,
+    andheriPrePct: 28.0,
+    dadarPrePct: 31.4,
+    thanePrePct: 34.9,
+  },
+  {
+    predictedPct: 40,
+    idealPct: 40,
+    bandraPostPct: 40.4,
+    andheriPostPct: 39.3,
+    dadarPostPct: 39.9,
+    thanePostPct: 39.6,
+    bandraPrePct: 41.7,
+    andheriPrePct: 38.1,
+    dadarPrePct: 41.3,
+    thanePrePct: 45.1,
+  },
+  {
+    predictedPct: 50,
+    idealPct: 50,
+    bandraPostPct: 50.5,
+    andheriPostPct: 49.4,
+    dadarPostPct: 50.1,
+    thanePostPct: 49.2,
+    bandraPrePct: 51.9,
+    andheriPrePct: 47.8,
+    dadarPrePct: 51.5,
+    thanePrePct: 55.4,
+  },
+  {
+    predictedPct: 60,
+    idealPct: 60,
+    bandraPostPct: 60.4,
+    andheriPostPct: 59.5,
+    dadarPostPct: 60.2,
+    thanePostPct: 59.4,
+    bandraPrePct: 61.6,
+    andheriPrePct: 57.9,
+    dadarPrePct: 61.2,
+    thanePrePct: 64.9,
+  },
+  {
+    predictedPct: 70,
+    idealPct: 70,
+    bandraPostPct: 70.6,
+    andheriPostPct: 69.3,
+    dadarPostPct: 69.8,
+    thanePostPct: 69.4,
+    bandraPrePct: 71.7,
+    andheriPrePct: 68.1,
+    dadarPrePct: 71.1,
+    thanePrePct: 74.3,
+  },
+  {
+    predictedPct: 80,
+    idealPct: 80,
+    bandraPostPct: 80.3,
+    andheriPostPct: 79.4,
+    dadarPostPct: 79.9,
+    thanePostPct: 79.1,
+    bandraPrePct: 81.2,
+    andheriPrePct: 78.3,
+    dadarPrePct: 80.9,
+    thanePrePct: 83.6,
+  },
+];
+
+

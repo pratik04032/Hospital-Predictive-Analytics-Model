@@ -29,6 +29,7 @@ import { AlertPreferencesPanel } from './AlertPreferencesPanel';
 import { CountUpNumber } from './CountUpNumber';
 import { LosRiskScatterPlot } from './LosRiskScatterPlot';
 import { DischargeReadinessChecklist } from './DischargeReadinessChecklist';
+import { RegionalFairnessComparison } from './RegionalFairnessComparison';
 
 const PATIENT_PRESETS: { label: string; input: PatientSimulationInput }[] = [
   {
@@ -812,6 +813,12 @@ export function OverviewSection({
         alertPreference={alertPreference}
         hospitalFilter={cohortBranchFilter}
         onHospitalFilterChange={handleBranchChange}
+      />
+
+      {/* Regional Fairness & Comparative Performance Breakdown (4-Hospital Table + Calibration Curves) */}
+      <RegionalFairnessComparison
+        selectedBranch={cohortBranchFilter}
+        onSelectBranch={handleBranchChange}
       />
 
       {/* Interactive Bedside Vital Signs & Lab Panel Risk Calculator */}

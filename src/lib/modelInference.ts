@@ -532,3 +532,228 @@ export function computeVitalsLabsReadmissionRisk(input: VitalsLabsInput): Vitals
     summaryNote,
   };
 }
+
+export type SurgeScenario =
+  | 'Baseline Week'
+  | 'Monsoon Fever Surge (+18%)'
+  | 'Post-Holiday Elective Backlog (+14%)';
+
+export interface BedTurnoverDayForecast {
+  dayIndex: number;
+  dayLabel: string;
+  weekday: string;
+  staffedCapacityBeds: number;
+  safeCeilingBeds: number;
+  scheduledDischarges: number;
+  projectedAdmissions: number;
+  unmitigatedOccupiedBeds: number;
+  managedOccupiedBeds: number;
+  utilizationPct: number;
+  unmitigatedUtilPct: number;
+  bedsFreedByTriage: number;
+  bottleneckDeficitBeds: number;
+  status: 'Critical Bottleneck' | 'Tight Margin' | 'Balanced';
+  primaryDriver: string;
+}
+
+export interface BedTurnoverProjectionResult {
+  branchLabel: 'All Hospitals' | HospitalBranch;
+  scenario: SurgeScenario;
+  totalStaffedPoolBeds: number;
+  peakDayLabel: string;
+  peakUtilizationPct: number;
+  peakDeficitBeds: number;
+  bottleneckDaysCount: number;
+  weeklyBedsFreed: number;
+  days: BedTurnoverDayForecast[];
+}
+
+const BRANCH_BED_POOL: Record<HospitalBranch, number> = {
+  'Bandra West': 260,
+  'Andheri East': 235,
+  'Dadar Central': 210,
+  'Thane Hub': 185,
+};
+
+const WEEKDAY_SEQUENCE = ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'] as const;
+
+const SCENARIO_PROFILES: Record<
+  SurgeScenario,
+  { arrivalMultipliers: number[]; dischargeMultipliers: number[]; drivers: string[] }
+> = {
+  'Baseline Week': {
+    arrivalMultipliers: [0.96, 1.01, 0.94, 0.98, 1.07, 1.04, 0.97],
+    dischargeMultipliers: [1.02, 1.05, 0.86, 0.78, 1.04, 1.03, 1.01],
+    drivers: [
+      'Nominal weekday discharge clearance',
+      'Pre-weekend step-down stabilization',
+      'Saturday afternoon lab & pharmacy slowdown',
+      'Sunday reduced specialist discharge clearance',
+      'Monday morning OP-to-IP admission queue',
+      'Mid-week elective cardiac & surgical turnover',
+      'Balanced routine turnover pace',
+    ],
+  },
+  'Monsoon Fever Surge (+18%)': {
+    arrivalMultipliers: [1.06, 1.14, 1.18, 1.22, 1.21, 1.15, 1.09],
+    dischargeMultipliers: [1.00, 0.98, 0.82, 0.74, 0.96, 1.01, 1.02],
+    drivers: [
+      'Rising dengue / leptospirosis observation intake',
+      'Acute febrile platelet monitoring holds',
+      'Weekend emergency overflow + slowed discharges',
+      'Peak monsoon ED surge & ICU step-down backlog',
+      'Delayed lab turnaround + acute chest intakes',
+      'Gradual infectious fever stabilization',
+      'Step-down ward recovery backlog clearing',
+    ],
+  },
+  'Post-Holiday Elective Backlog (+14%)': {
+    arrivalMultipliers: [1.05, 1.09, 0.92, 0.96, 1.19, 1.21, 1.13],
+    dischargeMultipliers: [1.03, 1.02, 0.84, 0.76, 0.95, 0.99, 1.02],
+    drivers: [
+      'Deferred angioplasty & ortho schedule ramp-up',
+      'High-volume pre-weekend surgical holds',
+      'Reduced weekend physiotherapy clearance',
+      'Sunday pre-op admissions stacking onto ward',
+      'Peak Monday post-holiday surgical & OPD backlog',
+      'Peak Tue ICU-to-ward step-down bottleneck',
+      'Deferred discharge pharmacy queue stabilizing',
+    ],
+  },
+};
+
+const BRANCH_DAY_MODIFIER: Record<HospitalBranch, number[]> = {
+  'Bandra West': [1.01, 1.03, 0.99, 1.02, 1.05, 1.04, 1.00],
+  'Andheri East': [0.98, 1.00, 1.04, 1.03, 1.02, 0.99, 0.97],
+  'Dadar Central': [1.00, 1.01, 0.98, 1.04, 1.03, 1.02, 0.99],
+  'Thane Hub': [0.99, 1.04, 1.03, 1.05, 1.00, 0.98, 0.97],
+};
+
+export function computeSevenDayBedProjection(
+  branch: 'All Hospitals' | HospitalBranch,
+  threshold: number,
+  scenario: SurgeScenario,
+): BedTurnoverProjectionResult {
+  const ops = computeOperationsPlan(branch, threshold);
+  const matchingCohorts =
+    branch === 'All Hospitals'
+      ? HOSPITAL_COHORTS
+      : HOSPITAL_COHORTS.filter((h) => h.branch === branch);
+
+  const totalStaffedPoolBeds = matchingCohorts.reduce(
+    (sum, h) => sum + BRANCH_BED_POOL[h.branch],
+    0,
+  );
+  const safeCeilingRatio = 0.92;
+  const profile = SCENARIO_PROFILES[scenario];
+
+  const avgBaseLoadRatio =
+    branch === 'All Hospitals'
+      ? 0.845
+      : branch === 'Bandra West'
+        ? 0.865
+        : branch === 'Dadar Central'
+          ? 0.85
+          : branch === 'Thane Hub'
+            ? 0.835
+            : 0.825;
+
+  const branchMods =
+    branch === 'All Hospitals'
+      ? [1, 1.02, 1.01, 1.035, 1.025, 1.01, 0.985]
+      : BRANCH_DAY_MODIFIER[branch];
+
+  const recallFactor = ops.recall / 0.584;
+  const baseBounceBackBedsPerDay = Math.max(
+    4,
+    Math.round(totalStaffedPoolBeds * 0.088 * recallFactor),
+  );
+
+  const days: BedTurnoverDayForecast[] = WEEKDAY_SEQUENCE.map((weekday, idx) => {
+    const arrivalMult = profile.arrivalMultipliers[idx] * branchMods[idx];
+    const dischargeMult = profile.dischargeMultipliers[idx];
+
+    const scheduledDischarges = Math.round(ops.dailyDischarges * dischargeMult);
+    const projectedAdmissions = Math.round(ops.dailyDischarges * arrivalMult);
+
+    const netTurnoverPressure =
+      (arrivalMult - dischargeMult * 0.97) * totalStaffedPoolBeds * 0.42;
+
+    const unmitigatedOccupiedBeds = Math.min(
+      Math.round(totalStaffedPoolBeds * 1.14),
+      Math.max(
+        Math.round(totalStaffedPoolBeds * 0.68),
+        Math.round(
+          totalStaffedPoolBeds * avgBaseLoadRatio * (0.94 + arrivalMult * 0.08) +
+            netTurnoverPressure,
+        ),
+      ),
+    );
+
+    // T-24h triage buffer beds & prevented bounce-backs reclaim bed-days proportionally
+    const bedsFreedByTriage = Math.max(
+      2,
+      Math.round(
+        baseBounceBackBedsPerDay * (0.72 + (idx / 6) * 0.45) +
+          ops.bufferBedsReserved * 0.18,
+      ),
+    );
+
+    const managedOccupiedBeds = Math.max(
+      Math.round(totalStaffedPoolBeds * 0.62),
+      unmitigatedOccupiedBeds - bedsFreedByTriage,
+    );
+
+    const safeCeilingBeds = Math.round(totalStaffedPoolBeds * safeCeilingRatio);
+    const utilizationPct = Number(
+      ((managedOccupiedBeds / totalStaffedPoolBeds) * 100).toFixed(1),
+    );
+    const unmitigatedUtilPct = Number(
+      ((unmitigatedOccupiedBeds / totalStaffedPoolBeds) * 100).toFixed(1),
+    );
+
+    const bottleneckDeficitBeds = Math.max(0, managedOccupiedBeds - safeCeilingBeds);
+    const status: BedTurnoverDayForecast['status'] =
+      utilizationPct >= 96
+        ? 'Critical Bottleneck'
+        : utilizationPct >= 90
+          ? 'Tight Margin'
+          : 'Balanced';
+
+    return {
+      dayIndex: idx + 1,
+      dayLabel: `D+${idx + 1} (${weekday})`,
+      weekday,
+      staffedCapacityBeds: totalStaffedPoolBeds,
+      safeCeilingBeds,
+      scheduledDischarges,
+      projectedAdmissions,
+      unmitigatedOccupiedBeds,
+      managedOccupiedBeds,
+      utilizationPct,
+      unmitigatedUtilPct,
+      bedsFreedByTriage,
+      bottleneckDeficitBeds,
+      status,
+      primaryDriver: profile.drivers[idx],
+    };
+  });
+
+  const peakDay = days.reduce(
+    (best, cur) => (cur.utilizationPct > best.utilizationPct ? cur : best),
+    days[0],
+  );
+
+  return {
+    branchLabel: branch,
+    scenario,
+    totalStaffedPoolBeds,
+    peakDayLabel: peakDay.dayLabel,
+    peakUtilizationPct: peakDay.utilizationPct,
+    peakDeficitBeds: peakDay.bottleneckDeficitBeds,
+    bottleneckDaysCount: days.filter((d) => d.status !== 'Balanced').length,
+    weeklyBedsFreed: days.reduce((sum, d) => sum + d.bedsFreedByTriage, 0),
+    days,
+  };
+}
+
