@@ -21,6 +21,9 @@ import {
 import { BedsideVitalsCalculator } from './BedsideVitalsCalculator';
 import { PatientRiskCohortFilter } from './PatientRiskCohortFilter';
 import { AlertPreferencesPanel } from './AlertPreferencesPanel';
+import { CountUpNumber } from './CountUpNumber';
+import { LosRiskScatterPlot } from './LosRiskScatterPlot';
+import { DischargeReadinessChecklist } from './DischargeReadinessChecklist';
 
 const PATIENT_PRESETS: { label: string; input: PatientSimulationInput }[] = [
   {
@@ -94,6 +97,125 @@ const PATIENT_PRESETS: { label: string; input: PatientSimulationInput }[] = [
 ];
 
 const BRANCHES: HospitalBranch[] = ['Bandra West', 'Andheri East', 'Dadar Central', 'Thane Hub'];
+
+interface TriageMetricSnapshot {
+  tier: CohortTierFilter;
+  chipLabel: 'All' | 'Emergency' | 'Urgent' | 'Routine';
+  chipDetail: string;
+  encounters: number;
+  encountersSub: string;
+  primaryMetricLabel: string;
+  valPct: number;
+  testPct: number;
+  liftText: string;
+  thirdLabel: string;
+  thirdValue: number;
+  thirdUnit: string;
+  thirdSub: string;
+  fourthLabel: string;
+  fourthPrefix: string;
+  fourthValue: number;
+  fourthDecimals: number;
+  fourthUnit: string;
+  fourthSub: string;
+  savingsCr: number;
+  savingsSub: string;
+}
+
+const TRIAGE_METRICS: Record<CohortTierFilter, TriageMetricSnapshot> = {
+  All: {
+    tier: 'All',
+    chipLabel: 'All',
+    chipDetail: '461,580',
+    encounters: 461580,
+    encountersSub: '500,000 raw · 38,420 duplicate UHIDs merged',
+    primaryMetricLabel: 'Recall at 60% Precision',
+    valPct: 58.4,
+    testPct: 57.1,
+    liftText: '+142.3% relative lift vs 24.1% baseline',
+    thirdLabel: 'Temporal Generalization',
+    thirdValue: -2.2,
+    thirdUnit: 'gap',
+    thirdSub: 'Test ROC-AUC 0.835 (val 0.842, -0.8% drift)',
+    fourthLabel: 'Regional Calibration',
+    fourthPrefix: '≤ ',
+    fourthValue: 0.008,
+    fourthDecimals: 3,
+    fourthUnit: 'ECE',
+    fourthSub: 'Thane Hub drift corrected 0.041 → 0.007',
+    savingsCr: 14.8,
+    savingsSub: 'At optimal threshold p >= 0.34',
+  },
+  High: {
+    tier: 'High',
+    chipLabel: 'Emergency',
+    chipDetail: '7.8%',
+    encounters: 36190,
+    encountersSub: 'High Risk p >= 55% · 48h bed & nurse escalation',
+    primaryMetricLabel: 'Emergency Capture Recall',
+    valPct: 72.4,
+    testPct: 71.1,
+    liftText: '64.2% positive predictive accuracy in holdout',
+    thirdLabel: 'Step-Down Bed SLA',
+    thirdValue: 48.0,
+    thirdUnit: 'hrs',
+    thirdSub: 'Immediate transitional nurse + Day-3 home BMP',
+    fourthLabel: 'Preventable Return Rate',
+    fourthPrefix: '',
+    fourthValue: 29.4,
+    fourthDecimals: 1,
+    fourthUnit: '%',
+    fourthSub: 'Observed 30-day readmission baseline without triage',
+    savingsCr: 8.9,
+    savingsSub: '60% of total preventable network savings',
+  },
+  Moderate: {
+    tier: 'Moderate',
+    chipLabel: 'Urgent',
+    chipDetail: '13.9%',
+    encounters: 64290,
+    encountersSub: 'Moderate Risk 34–54.9% · Pharmacist & OPD queue',
+    primaryMetricLabel: 'Urgent Cohort Recall',
+    valPct: 53.6,
+    testPct: 52.4,
+    liftText: 'Priority Day-5 OPD & medication reconciliation',
+    thirdLabel: 'OPD Follow-Up SLA',
+    thirdValue: 5.0,
+    thirdUnit: 'days',
+    thirdSub: 'Targeted tele-call + lab panel repeat window',
+    fourthLabel: 'Observed Return Rate',
+    fourthPrefix: '',
+    fourthValue: 17.8,
+    fourthDecimals: 1,
+    fourthUnit: '%',
+    fourthSub: 'Reduced 31% via Day-5 pharmacist med-rec',
+    savingsCr: 4.6,
+    savingsSub: 'From avoiding acute ED bounce-backs',
+  },
+  Low: {
+    tier: 'Low',
+    chipLabel: 'Routine',
+    chipDetail: '78.2%',
+    encounters: 361100,
+    encountersSub: 'Low Risk p < 34% · Automated WhatsApp follow-up',
+    primaryMetricLabel: 'Negative Predictive Value',
+    valPct: 94.1,
+    testPct: 93.8,
+    liftText: 'Safe early discharge clearance across 4 hubs',
+    thirdLabel: 'Automated Check SLA',
+    thirdValue: 7.0,
+    thirdUnit: 'days',
+    thirdSub: 'Zero nurse FTE load; digital symptom check',
+    fourthLabel: 'Observed Return Rate',
+    fourthPrefix: '',
+    fourthValue: 6.1,
+    fourthDecimals: 1,
+    fourthUnit: '%',
+    fourthSub: 'Routine care pathway baseline across branches',
+    savingsCr: 1.3,
+    savingsSub: 'Saved nursing triage hours reallocated',
+  },
+};
 
 interface OverviewSectionProps {
   user: User | null;
@@ -200,6 +322,8 @@ export function OverviewSection({
   const displayTierName =
     prediction.riskTier === 'Elevated' ? 'Moderate' : prediction.riskTier;
 
+  const activeMetrics = TRIAGE_METRICS[cohortTierFilter];
+
   return (
     <div className="space-y-8">
       {/* Editorial Intro */}
@@ -220,50 +344,193 @@ export function OverviewSection({
           </p>
         </div>
         <div className="text-left lg:text-right shrink-0">
-          <div className="text-xs text-slate-500">Projected Network Savings</div>
-          <div className="text-2xl font-semibold font-mono tabular-nums text-teal-800">
-            ₹14.8 Cr / yr
+          <div className="text-xs text-slate-500">
+            {cohortTierFilter === 'All'
+              ? 'Projected Network Savings'
+              : `${activeMetrics.chipLabel} Triage Savings`}
           </div>
-          <div className="text-xs text-slate-500">At optimal threshold p &ge; 0.34</div>
+          <div className="text-2xl font-semibold font-mono tabular-nums text-teal-800">
+            <CountUpNumber
+              key={`savings-${cohortTierFilter}`}
+              value={activeMetrics.savingsCr}
+              decimals={1}
+              prefix="₹"
+              suffix=" Cr / yr"
+              durationMs={750}
+            />
+          </div>
+          <div className="text-xs text-slate-500">{activeMetrics.savingsSub}</div>
         </div>
       </section>
 
-      {/* 4-Column KPI Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Canonical Encounters</div>
-          <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-            461,580
+      {/* Patient Metrics Toolbar with Quick-Filter Triage Urgency Chips */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-slate-700 whitespace-nowrap shrink-0">
+              Patient Triage Urgency:
+            </span>
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="Quick-filter patient metrics by triage urgency"
+            >
+              {(
+                [
+                  {
+                    tier: 'All',
+                    label: 'All Patients',
+                    meta: '461,580',
+                    activeClass: 'bg-slate-900 text-white border-slate-900',
+                    idleClass: 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100',
+                  },
+                  {
+                    tier: 'High',
+                    label: 'Emergency',
+                    meta: 'p >= 55%',
+                    activeClass: 'bg-red-700 text-white border-red-700',
+                    idleClass:
+                      'bg-red-50/70 text-red-800 border-red-200 hover:bg-red-100/70',
+                  },
+                  {
+                    tier: 'Moderate',
+                    label: 'Urgent',
+                    meta: '34–54.9%',
+                    activeClass: 'bg-amber-600 text-white border-amber-600',
+                    idleClass:
+                      'bg-amber-50/70 text-amber-800 border-amber-200 hover:bg-amber-100/70',
+                  },
+                  {
+                    tier: 'Low',
+                    label: 'Routine',
+                    meta: 'p < 34%',
+                    activeClass: 'bg-teal-700 text-white border-teal-700',
+                    idleClass:
+                      'bg-teal-50/70 text-teal-800 border-teal-200 hover:bg-teal-100/70',
+                  },
+                ] as const
+              ).map((chip) => {
+                const isActive = cohortTierFilter === chip.tier;
+                return (
+                  <button
+                    key={chip.tier}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() =>
+                      setCohortTierFilter(
+                        isActive && chip.tier !== 'All' ? 'All' : chip.tier,
+                      )
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                      isActive ? chip.activeClass : chip.idleClass
+                    }`}
+                  >
+                    <span>{chip.label}</span>
+                    <span
+                      className={`font-mono text-[11px] tabular-nums ${
+                        isActive ? 'text-white/85' : 'opacity-75'
+                      }`}
+                    >
+                      {chip.meta}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="mt-1 text-xs text-slate-500">
-            500,000 raw · 38,420 duplicate UHIDs merged
+
+          <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500">
+            <span>
+              Viewing:{' '}
+              <strong className="text-slate-900 font-medium">
+                {activeMetrics.chipLabel === 'All'
+                  ? 'All Triage Cohorts'
+                  : `${activeMetrics.chipLabel} Urgency`}
+              </strong>
+            </span>
+            {cohortTierFilter !== 'All' && (
+              <button
+                type="button"
+                onClick={() => setCohortTierFilter('All')}
+                className="text-xs font-medium text-teal-800 hover:underline whitespace-nowrap shrink-0"
+              >
+                Reset Filter
+              </button>
+            )}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Recall at 60% Precision</div>
-          <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-            58.4% <span className="text-sm font-normal text-slate-500">val</span> / 57.1% <span className="text-sm font-normal text-slate-500">test</span>
+
+        {/* 4-Column KPI Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <div className="text-xs text-slate-500">Canonical Encounters</div>
+            <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
+              <CountUpNumber
+                key={`enc-${cohortTierFilter}`}
+                value={activeMetrics.encounters}
+                useLocale
+                locale="en-US"
+                durationMs={850}
+              />
+            </div>
+            <div className="mt-1 text-xs text-slate-500">{activeMetrics.encountersSub}</div>
           </div>
-          <div className="mt-1 text-xs text-teal-800 font-medium">
-            +142.3% relative lift vs 24.1% baseline
+
+          <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <div className="text-xs text-slate-500">{activeMetrics.primaryMetricLabel}</div>
+            <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
+              <CountUpNumber
+                key={`val-${cohortTierFilter}`}
+                value={activeMetrics.valPct}
+                decimals={1}
+                suffix="%"
+                durationMs={850}
+                delayMs={40}
+              />{' '}
+              <span className="text-sm font-normal text-slate-500">val</span> /{' '}
+              <CountUpNumber
+                key={`test-${cohortTierFilter}`}
+                value={activeMetrics.testPct}
+                decimals={1}
+                suffix="%"
+                durationMs={850}
+                delayMs={80}
+              />{' '}
+              <span className="text-sm font-normal text-slate-500">test</span>
+            </div>
+            <div className="mt-1 text-xs text-teal-800 font-medium">{activeMetrics.liftText}</div>
           </div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Temporal Generalization</div>
-          <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-            -2.2% <span className="text-sm font-normal text-slate-500">gap</span>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <div className="text-xs text-slate-500">{activeMetrics.thirdLabel}</div>
+            <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
+              <CountUpNumber
+                key={`third-${cohortTierFilter}`}
+                value={activeMetrics.thirdValue}
+                decimals={cohortTierFilter === 'All' ? 1 : 0}
+                suffix={cohortTierFilter === 'All' ? '%' : ''}
+                durationMs={800}
+                delayMs={90}
+              />{' '}
+              <span className="text-sm font-normal text-slate-500">{activeMetrics.thirdUnit}</span>
+            </div>
+            <div className="mt-1 text-xs text-slate-500">{activeMetrics.thirdSub}</div>
           </div>
-          <div className="mt-1 text-xs text-slate-500">
-            Test ROC-AUC 0.835 (val 0.842, -0.8% drift)
-          </div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Regional Calibration</div>
-          <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-            &le; 0.008 <span className="text-sm font-normal text-slate-500">ECE</span>
-          </div>
-          <div className="mt-1 text-xs text-slate-500">
-            Thane Hub drift corrected 0.041 &rarr; 0.007
+
+          <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <div className="text-xs text-slate-500">{activeMetrics.fourthLabel}</div>
+            <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
+              {activeMetrics.fourthPrefix}
+              <CountUpNumber
+                key={`fourth-${cohortTierFilter}`}
+                value={activeMetrics.fourthValue}
+                decimals={activeMetrics.fourthDecimals}
+                durationMs={800}
+                delayMs={120}
+              />{' '}
+              <span className="text-sm font-normal text-slate-500">{activeMetrics.fourthUnit}</span>
+            </div>
+            <div className="mt-1 text-xs text-slate-500">{activeMetrics.fourthSub}</div>
           </div>
         </div>
       </section>
@@ -343,12 +610,26 @@ export function OverviewSection({
         onTierFilterChange={setCohortTierFilter}
       />
 
+      {/* Interactive Recharts Length of Stay vs. Readmission Probability Cross-Tabulation Scatter Plot */}
+      <LosRiskScatterPlot
+        tierFilter={cohortTierFilter}
+        alertPreference={alertPreference}
+      />
+
       {/* Interactive Bedside Vital Signs & Lab Panel Risk Calculator */}
       <BedsideVitalsCalculator
         user={user}
         alertPreference={alertPreference}
         onSaved={onAssessmentsChanged}
         onRequireSignIn={onRequireSignIn}
+      />
+
+      {/* Interactive Pre-Discharge Readiness Checklist */}
+      <DischargeReadinessChecklist
+        patientAlias={simInput.patientAlias}
+        hospitalBranch={simInput.hospitalBranch}
+        predictedProb={prediction.calibratedProb}
+        riskTier={prediction.riskTier}
       />
 
       {/* Live Patient Risk Simulator + Local SHAP Waterfall */}

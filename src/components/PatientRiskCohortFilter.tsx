@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
-import { ArrowUpRight, Filter } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowUpRight, Download, Filter } from 'lucide-react';
 import { PATIENT_COHORT_ROSTER, type PatientCohortRecord } from '../data/analyticsData';
 import type { AlertPreference, HospitalBranch } from '../lib/firebase';
+import { downloadTextFile } from '../lib/deliverables';
 import type { CohortTierFilter } from './RiskDistributionHistogram';
 
 interface PatientRiskCohortFilterProps {
@@ -47,6 +48,8 @@ export function PatientRiskCohortFilter({
   onInspectPatient,
   alertPreference,
 }: PatientRiskCohortFilterProps) {
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+
   const countsByTier = useMemo(() => {
     const scoped =
       selectedBranch === 'All Hospitals'
@@ -78,6 +81,81 @@ export function PatientRiskCohortFilter({
         ? 'text-amber-700'
         : 'text-teal-800';
 
+  function escapeCsvCell(raw: string | number): string {
+    const str = String(raw);
+    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+
+  function handleExportCsv() {
+    if (filteredPatients.length === 0) return;
+
+    const headers = [
+      'Encounter ID',
+      'Patient',
+      'Age',
+      'Hospital Branch',
+      'Risk Score (%)',
+      'Risk Tier',
+      'Alert Status',
+      'Clinical Note',
+      'Top SHAP Driver',
+      'Days Since Last Admit',
+      'OPD Visits (90d)',
+      'Abnormal Labs (180d)',
+      'Prior Creatinine (mg/dL)',
+      'Recommended Nursing Intervention',
+      'Assigned Owner',
+    ];
+
+    const rows = filteredPatients.map((p) => {
+      const isAlertTriggered =
+        Boolean(alertPreference?.alertsEnabled) &&
+        (alertPreference?.hospitalScope === 'All Hospitals' ||
+          alertPreference?.hospitalScope === p.hospitalBranch) &&
+        p.predictedProb >= (alertPreference?.highRiskThreshold ?? 1);
+
+      const alertLabel = isAlertTriggered
+        ? `${alertPreference?.dispatchChannel} Alert (>= ${Math.round(
+            (alertPreference?.highRiskThreshold ?? 0.55) * 100,
+          )}%)`
+        : 'Standard Queue';
+
+      return [
+        p.encounterId,
+        p.patientAlias,
+        p.age,
+        p.hospitalBranch,
+        (p.predictedProb * 100).toFixed(1),
+        `${p.riskTier} Risk`,
+        alertLabel,
+        p.diagnosisText,
+        p.topDriver,
+        p.daysSinceLastAdmission,
+        p.opdVisits90d,
+        p.abnormalLabPanels180d,
+        p.priorCreatinineMgDl.toFixed(2),
+        p.recommendedIntervention,
+        p.assignedOwner,
+      ]
+        .map(escapeCsvCell)
+        .join(',');
+    });
+
+    const csvContent = `\uFEFF${[headers.map(escapeCsvCell).join(','), ...rows].join('\r\n')}`;
+    const branchSlug = selectedBranch.toLowerCase().replace(/\s+/g, '-');
+    const tierSlug = selectedTier.toLowerCase();
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const filename = `sahyadri-nursing-handover-${branchSlug}-${tierSlug}-${dateStamp}.csv`;
+
+    downloadTextFile(filename, csvContent, 'text/csv;charset=utf-8');
+    setExportStatus(
+      `Downloaded ${filteredPatients.length} ${
+        selectedTier === 'All' ? '' : `${selectedTier} Risk `
+      }patient ${filteredPatients.length === 1 ? 'record' : 'records'} (${filename}).`,
+    );
+  }
+
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-5">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-slate-200">
@@ -100,15 +178,18 @@ export function PatientRiskCohortFilter({
             {(
               [
                 ['All', `All (${countsByTier.All})`],
-                ['High', `High (${countsByTier.High})`],
-                ['Moderate', `Moderate (${countsByTier.Moderate})`],
-                ['Low', `Low (${countsByTier.Low})`],
+                ['High', `Emergency · High (${countsByTier.High})`],
+                ['Moderate', `Urgent · Moderate (${countsByTier.Moderate})`],
+                ['Low', `Routine · Low (${countsByTier.Low})`],
               ] as const
             ).map(([tier, label]) => (
               <button
                 key={tier}
                 type="button"
-                onClick={() => onSelectTier(tier)}
+                onClick={() => {
+                  onSelectTier(tier);
+                  setExportStatus(null);
+                }}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   selectedTier === tier
                     ? 'bg-white text-slate-900 shadow-xs'
@@ -122,9 +203,10 @@ export function PatientRiskCohortFilter({
 
           <select
             value={selectedBranch}
-            onChange={(e) =>
-              onSelectBranch(e.target.value as 'All Hospitals' | HospitalBranch)
-            }
+            onChange={(e) => {
+              onSelectBranch(e.target.value as 'All Hospitals' | HospitalBranch);
+              setExportStatus(null);
+            }}
             aria-label="Filter cohort by hospital branch"
             className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
           >
@@ -134,6 +216,16 @@ export function PatientRiskCohortFilter({
             <option value="Dadar Central">Dadar Central</option>
             <option value="Thane Hub">Thane Hub</option>
           </select>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={filteredPatients.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-teal-700 text-white rounded-lg hover:bg-teal-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
         </div>
       </div>
 
@@ -145,6 +237,12 @@ export function PatientRiskCohortFilter({
         </div>
         <span className="font-mono text-slate-600 shrink-0">{activeProtocol.sla}</span>
       </div>
+
+      {exportStatus && (
+        <div className="py-2.5 border-b border-slate-100 text-xs text-teal-800 font-medium">
+          {exportStatus}
+        </div>
+      )}
 
       {/* Filtered Cohort Table */}
       <div className="overflow-x-auto pt-2">

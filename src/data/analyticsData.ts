@@ -1121,3 +1121,66 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 36800,
   },
 ];
+
+export interface LosReadmissionPoint {
+  id: string;
+  hospitalBranch: HospitalBranch;
+  losDays: number;
+  readmissionProbPct: number;
+  riskTier: 'Low' | 'Moderate' | 'High';
+  encounterCount: number;
+  clinicalProfile: string;
+  icuSharePct: number;
+}
+
+export const LOS_READMISSION_SCATTER: LosReadmissionPoint[] = [
+  // Bandra West (Tertiary Cardiac & Renal — longer LOS tail, higher complex risk)
+  { id: 'BW-01', hospitalBranch: 'Bandra West', losDays: 1.4, readmissionProbPct: 11.2, riskTier: 'Low', encounterCount: 4120, clinicalProfile: 'Day-care elective CAG / angioplasty check', icuSharePct: 0 },
+  { id: 'BW-02', hospitalBranch: 'Bandra West', losDays: 2.1, readmissionProbPct: 43.8, riskTier: 'Moderate', encounterCount: 1680, clinicalProfile: 'Early discharge paroxysmal AFib w/ tachycardia', icuSharePct: 12 },
+  { id: 'BW-03', hospitalBranch: 'Bandra West', losDays: 2.6, readmissionProbPct: 14.6, riskTier: 'Low', encounterCount: 3840, clinicalProfile: 'Uncomplicated laparoscopic cholecystectomy', icuSharePct: 0 },
+  { id: 'BW-04', hospitalBranch: 'Bandra West', losDays: 3.4, readmissionProbPct: 24.5, riskTier: 'Low', encounterCount: 3290, clinicalProfile: 'Stable hypertension + mild CKD stage 2', icuSharePct: 8 },
+  { id: 'BW-05', hospitalBranch: 'Bandra West', losDays: 4.3, readmissionProbPct: 39.2, riskTier: 'Moderate', encounterCount: 2450, clinicalProfile: 'NSTEMI s/p single-vessel PCI, EF 42%', icuSharePct: 35 },
+  { id: 'BW-06', hospitalBranch: 'Bandra West', losDays: 5.1, readmissionProbPct: 48.6, riskTier: 'Moderate', encounterCount: 2180, clinicalProfile: 'Cardiorenal syndrome w/ diuretic titration', icuSharePct: 28 },
+  { id: 'BW-07', hospitalBranch: 'Bandra West', losDays: 6.4, readmissionProbPct: 58.4, riskTier: 'High', encounterCount: 1740, clinicalProfile: 'ADHF w/ orthopnoea + elevated NT-proBNP', icuSharePct: 42 },
+  { id: 'BW-08', hospitalBranch: 'Bandra West', losDays: 7.8, readmissionProbPct: 64.9, riskTier: 'High', encounterCount: 1420, clinicalProfile: 'Post-CABG Day 7 sternal ooze + CKD 3b', icuSharePct: 48 },
+  { id: 'BW-09', hospitalBranch: 'Bandra West', losDays: 9.2, readmissionProbPct: 71.5, riskTier: 'High', encounterCount: 1120, clinicalProfile: 'Recurrent decompensated CHF + hyponatremia', icuSharePct: 55 },
+  { id: 'BW-10', hospitalBranch: 'Bandra West', losDays: 11.4, readmissionProbPct: 76.8, riskTier: 'High', encounterCount: 840, clinicalProfile: 'Multivessel CABG + acute kidney injury', icuSharePct: 62 },
+  { id: 'BW-11', hospitalBranch: 'Bandra West', losDays: 13.6, readmissionProbPct: 82.4, riskTier: 'High', encounterCount: 590, clinicalProfile: 'Sepsis-complicated endocarditis + dialysis', icuSharePct: 68 },
+
+  // Andheri East (Acute Trauma & Ortho — shorter median LOS, low infectious tail)
+  { id: 'AE-01', hospitalBranch: 'Andheri East', losDays: 1.3, readmissionProbPct: 7.8, riskTier: 'Low', encounterCount: 4680, clinicalProfile: 'Minor trauma / arthroscopic knee repair', icuSharePct: 0 },
+  { id: 'AE-02', hospitalBranch: 'Andheri East', losDays: 1.9, readmissionProbPct: 12.1, riskTier: 'Low', encounterCount: 4210, clinicalProfile: 'Dengue NS1+ resolving thrombocytopenia', icuSharePct: 0 },
+  { id: 'AE-03', hospitalBranch: 'Andheri East', losDays: 2.3, readmissionProbPct: 36.4, riskTier: 'Moderate', encounterCount: 1590, clinicalProfile: 'LAMA / early ortho discharge w/ uncontrolled pain', icuSharePct: 6 },
+  { id: 'AE-04', hospitalBranch: 'Andheri East', losDays: 3.1, readmissionProbPct: 18.9, riskTier: 'Low', encounterCount: 3420, clinicalProfile: 'ORIF distal radius + mild anemia', icuSharePct: 4 },
+  { id: 'AE-05', hospitalBranch: 'Andheri East', losDays: 3.8, readmissionProbPct: 28.4, riskTier: 'Low', encounterCount: 2740, clinicalProfile: 'TIA observation + carotid Doppler workup', icuSharePct: 14 },
+  { id: 'AE-06', hospitalBranch: 'Andheri East', losDays: 4.7, readmissionProbPct: 41.2, riskTier: 'Moderate', encounterCount: 1960, clinicalProfile: 'Total hip replacement + anticoagulation bridge', icuSharePct: 18 },
+  { id: 'AE-07', hospitalBranch: 'Andheri East', losDays: 5.9, readmissionProbPct: 52.8, riskTier: 'Moderate', encounterCount: 1490, clinicalProfile: 'Polytrauma femur fixation + fever workup', icuSharePct: 34 },
+  { id: 'AE-08', hospitalBranch: 'Andheri East', losDays: 7.2, readmissionProbPct: 59.6, riskTier: 'High', encounterCount: 1180, clinicalProfile: 'Post-surgical wound SSI + T2DM hyperglycemia', icuSharePct: 41 },
+  { id: 'AE-09', hospitalBranch: 'Andheri East', losDays: 8.9, readmissionProbPct: 66.2, riskTier: 'High', encounterCount: 890, clinicalProfile: 'Cervical spine decompression + ICU step-down', icuSharePct: 54 },
+  { id: 'AE-10', hospitalBranch: 'Andheri East', losDays: 10.8, readmissionProbPct: 72.1, riskTier: 'High', encounterCount: 620, clinicalProfile: 'Traumatic subdural bleed + aspiration risk', icuSharePct: 61 },
+
+  // Dadar Central (Geriatric & Pulmonology — COPD/CAP bimodal short & extended risk)
+  { id: 'DC-01', hospitalBranch: 'Dadar Central', losDays: 1.6, readmissionProbPct: 14.4, riskTier: 'Low', encounterCount: 3180, clinicalProfile: 'Elective septoplasty + FESS uncomplicated', icuSharePct: 0 },
+  { id: 'DC-02', hospitalBranch: 'Dadar Central', losDays: 1.8, readmissionProbPct: 46.2, riskTier: 'Moderate', encounterCount: 1720, clinicalProfile: 'Early discharge asthma/COPD overlap flare', icuSharePct: 15 },
+  { id: 'DC-03', hospitalBranch: 'Dadar Central', losDays: 2.9, readmissionProbPct: 22.6, riskTier: 'Low', encounterCount: 2890, clinicalProfile: 'Community-acquired pneumonia, SpO2 95%', icuSharePct: 5 },
+  { id: 'DC-04', hospitalBranch: 'Dadar Central', losDays: 3.7, readmissionProbPct: 35.8, riskTier: 'Moderate', encounterCount: 2340, clinicalProfile: 'Geriatric UTI + mild hyponatremia Na 133', icuSharePct: 10 },
+  { id: 'DC-05', hospitalBranch: 'Dadar Central', losDays: 4.5, readmissionProbPct: 47.4, riskTier: 'Moderate', encounterCount: 2050, clinicalProfile: 'CAP RLL w/ resolving hypoxia + CRP 94', icuSharePct: 22 },
+  { id: 'DC-06', hospitalBranch: 'Dadar Central', losDays: 5.6, readmissionProbPct: 56.8, riskTier: 'High', encounterCount: 1690, clinicalProfile: 'COPD exacerbation w/ NIV step-down', icuSharePct: 38 },
+  { id: 'DC-07', hospitalBranch: 'Dadar Central', losDays: 6.9, readmissionProbPct: 63.5, riskTier: 'High', encounterCount: 1410, clinicalProfile: 'Hypercapnic respiratory failure + cor pulmonale', icuSharePct: 46 },
+  { id: 'DC-08', hospitalBranch: 'Dadar Central', losDays: 8.4, readmissionProbPct: 68.8, riskTier: 'High', encounterCount: 1080, clinicalProfile: 'Geriatric sepsis + delirium + hypoalbuminemia', icuSharePct: 51 },
+  { id: 'DC-09', hospitalBranch: 'Dadar Central', losDays: 10.3, readmissionProbPct: 74.6, riskTier: 'High', encounterCount: 790, clinicalProfile: 'Interstitial lung disease acute flare + O2 dep', icuSharePct: 58 },
+  { id: 'DC-10', hospitalBranch: 'Dadar Central', losDays: 12.7, readmissionProbPct: 79.4, riskTier: 'High', encounterCount: 540, clinicalProfile: 'Prolonged ventilator wean + multi-comorbid CHF', icuSharePct: 66 },
+
+  // Thane Hub (Metabolic & Infectious — rapid turnaround, renal/glycemic readmission spike)
+  { id: 'TH-01', hospitalBranch: 'Thane Hub', losDays: 1.2, readmissionProbPct: 7.4, riskTier: 'Low', encounterCount: 4410, clinicalProfile: 'Acute viral gastroenteritis rehydrated', icuSharePct: 0 },
+  { id: 'TH-02', hospitalBranch: 'Thane Hub', losDays: 2.0, readmissionProbPct: 16.5, riskTier: 'Low', encounterCount: 3560, clinicalProfile: 'Enteric fever / malaria stable afebrile', icuSharePct: 0 },
+  { id: 'TH-03', hospitalBranch: 'Thane Hub', losDays: 2.4, readmissionProbPct: 41.9, riskTier: 'Moderate', encounterCount: 1640, clinicalProfile: 'Rapid DKA stabilization w/ missed Day-0 Cr', icuSharePct: 24 },
+  { id: 'TH-04', hospitalBranch: 'Thane Hub', losDays: 3.3, readmissionProbPct: 27.8, riskTier: 'Low', encounterCount: 2810, clinicalProfile: 'T2DM cellulitis on oral linezolid', icuSharePct: 4 },
+  { id: 'TH-05', hospitalBranch: 'Thane Hub', losDays: 4.1, readmissionProbPct: 39.6, riskTier: 'Moderate', encounterCount: 2140, clinicalProfile: 'Uncontrolled HbA1c 10.2 + diabetic neuropathy', icuSharePct: 12 },
+  { id: 'TH-06', hospitalBranch: 'Thane Hub', losDays: 5.2, readmissionProbPct: 51.4, riskTier: 'Moderate', encounterCount: 1680, clinicalProfile: 'CKD stage 3b fluid overload + hyperkalemia', icuSharePct: 26 },
+  { id: 'TH-07', hospitalBranch: 'Thane Hub', losDays: 6.6, readmissionProbPct: 61.8, riskTier: 'High', encounterCount: 1320, clinicalProfile: 'T2DM + CKD stage 4 eGFR 24 + Cr 2.6 mg/dL', icuSharePct: 32 },
+  { id: 'TH-08', hospitalBranch: 'Thane Hub', losDays: 8.1, readmissionProbPct: 67.4, riskTier: 'High', encounterCount: 980, clinicalProfile: 'Diabetic foot osteomyelitis + renal impairment', icuSharePct: 39 },
+  { id: 'TH-09', hospitalBranch: 'Thane Hub', losDays: 9.8, readmissionProbPct: 73.2, riskTier: 'High', encounterCount: 710, clinicalProfile: 'Urosepsis + AKI on CKD requiring ICU monitoring', icuSharePct: 52 },
+  { id: 'TH-10', hospitalBranch: 'Thane Hub', losDays: 12.1, readmissionProbPct: 77.9, riskTier: 'High', encounterCount: 480, clinicalProfile: 'Decompensated cirrhosis + hepatorenal overlap', icuSharePct: 59 },
+];
+

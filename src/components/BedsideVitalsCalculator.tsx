@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { Calculator, RotateCcw, Save } from 'lucide-react';
 import {
@@ -10,6 +10,7 @@ import {
   type AlertPreference,
   type HospitalBranch,
 } from '../lib/firebase';
+import { ShapWaterfallChart } from './ChartsSvg';
 
 const DEFAULT_VITALS: VitalsLabsInput = {
   hospitalBranch: 'Bandra West',
@@ -107,8 +108,75 @@ export function BedsideVitalsCalculator({
   const [patientLabel, setPatientLabel] = useState('Bedside Triage Case');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+  const [recalcTick, setRecalcTick] = useState(0);
+  const sectionRef = useRef<HTMLElement | null>(null);
 
   const result = useMemo(() => computeVitalsLabsReadmissionRisk(inputs), [inputs]);
+  const [animatedProb, setAnimatedProb] = useState<number>(result.probability);
+  const animatedProbRef = useRef<number>(result.probability);
+
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setIsVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      animatedProbRef.current = result.probability;
+      setAnimatedProb(result.probability);
+      return;
+    }
+
+    const from = animatedProbRef.current;
+    const to = result.probability;
+    if (Math.abs(to - from) < 0.0005) {
+      animatedProbRef.current = to;
+      setAnimatedProb(to);
+      return;
+    }
+
+    setRecalcTick((t) => t + 1);
+    let rafId = 0;
+    const start = performance.now();
+    const duration = 340;
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = from + (to - from) * eased;
+      animatedProbRef.current = current;
+      setAnimatedProb(current);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        animatedProbRef.current = to;
+        setAnimatedProb(to);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [result.probability]);
 
   const statusMap = useMemo(() => {
     const map: Record<string, 'Normal' | 'Elevated' | 'Critical'> = {};
@@ -138,6 +206,13 @@ export function BedsideVitalsCalculator({
       : result.riskTier === 'Elevated'
         ? 'bg-amber-600'
         : 'bg-teal-700';
+
+  const tierGlowSurfaceClass =
+    result.riskTier === 'High'
+      ? 'bg-red-50/45 animate-glow-high'
+      : result.riskTier === 'Elevated'
+        ? 'bg-amber-50/45 animate-glow-moderate'
+        : 'bg-teal-50/40 animate-glow-low';
 
   const updateNumber = (field: keyof VitalsLabsInput, rawValue: string, fallback: number) => {
     const parsed = Number(rawValue);
@@ -179,7 +254,12 @@ export function BedsideVitalsCalculator({
   }
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-5">
+    <section
+      ref={sectionRef}
+      className={`bg-white border border-slate-200 rounded-xl p-5 transition-opacity duration-300 ${
+        isVisible ? 'animate-calculator-enter' : 'opacity-0'
+      }`}
+    >
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-teal-800 mb-1">
@@ -476,41 +556,48 @@ export function BedsideVitalsCalculator({
 
         <div className="lg:col-span-5 lg:border-l lg:border-slate-200 lg:pl-8 flex flex-col justify-between space-y-5">
           <div>
-            <div className="flex items-baseline justify-between gap-4 pb-3 border-b border-slate-200">
-              <div>
-                <div className="text-xs text-slate-500">
-                  Computed 30-Day Readmission Risk · {inputs.hospitalBranch}
+            <div
+              className={`rounded-lg p-4 transition-colors duration-300 ${tierGlowSurfaceClass}`}
+            >
+              <div className="flex items-baseline justify-between gap-4">
+                <div>
+                  <div className="text-xs text-slate-500">
+                    Computed 30-Day Readmission Risk · {inputs.hospitalBranch}
+                  </div>
+                  <div
+                    key={recalcTick}
+                    className="flex items-baseline gap-3 mt-1 animate-risk-recalc origin-left"
+                  >
+                    <span className={`text-3xl font-semibold font-mono tabular-nums ${tierTextClass}`}>
+                      {(animatedProb * 100).toFixed(1)}%
+                    </span>
+                    <span className={`text-sm font-semibold ${tierTextClass}`}>
+                      {result.riskTier === 'Elevated' ? 'Moderate' : result.riskTier} Risk
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-baseline gap-3 mt-1">
-                  <span className={`text-3xl font-semibold font-mono tabular-nums ${tierTextClass}`}>
-                    {(result.probability * 100).toFixed(1)}%
-                  </span>
-                  <span className={`text-sm font-semibold ${tierTextClass}`}>
-                    {result.riskTier === 'Elevated' ? 'Moderate' : result.riskTier} Risk
-                  </span>
+
+                <div className="text-right text-xs text-slate-500">
+                  <div>Abnormal Markers</div>
+                  <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 mt-0.5">
+                    {result.abnormalCount} / 10
+                  </div>
                 </div>
               </div>
 
-              <div className="text-right text-xs text-slate-500">
-                <div>Abnormal Markers</div>
-                <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 mt-0.5">
-                  {result.abnormalCount} / 10
+              <div className="pt-4">
+                <div className="relative h-2.5 bg-white/80 border border-slate-200/70 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-300 ease-out ${tierBarClass}`}
+                    style={{ width: `${Math.min(100, animatedProb * 100)}%` }}
+                  />
                 </div>
-              </div>
-            </div>
-
-            <div className="py-4 border-b border-slate-200">
-              <div className="relative h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-200 ${tierBarClass}`}
-                  style={{ width: `${Math.min(100, result.probability * 100)}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-[11px] text-slate-500 font-mono tabular-nums mt-1.5">
-                <span>0%</span>
-                <span className="text-amber-700">34% Follow-Up</span>
-                <span className="text-red-700">55% Bed Reserve</span>
-                <span>100%</span>
+                <div className="flex justify-between text-[11px] text-slate-500 font-mono tabular-nums mt-1.5">
+                  <span>0%</span>
+                  <span className="text-amber-700">34% Follow-Up</span>
+                  <span className="text-red-700">55% Bed Reserve</span>
+                  <span>100%</span>
+                </div>
               </div>
             </div>
 
@@ -519,8 +606,12 @@ export function BedsideVitalsCalculator({
                 Primary Biomarker Drivers
               </div>
               <div className="space-y-2">
-                {result.topDrivers.map((d) => (
-                  <div key={d.key} className="flex items-center justify-between text-xs">
+                {result.topDrivers.map((d, idx) => (
+                  <div
+                    key={`${d.key}-${recalcTick}`}
+                    style={{ animationDelay: `${idx * 45}ms` }}
+                    className="flex items-center justify-between text-xs animate-driver-enter"
+                  >
                     <span className="text-slate-700">
                       {d.label} <span className="font-mono text-slate-500">({d.valueText})</span>
                     </span>
@@ -569,6 +660,33 @@ export function BedsideVitalsCalculator({
             {feedback && <p className="text-xs text-teal-800 font-medium">{feedback}</p>}
           </div>
         </div>
+      </div>
+
+      {/* Live SHAP Waterfall Breakdown for Active Bedside Vitals & Lab Score */}
+      <div className="mt-6 pt-5 border-t border-slate-200">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">
+              SHAP Waterfall Feature Attribution (Active Patient Breakdown)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Top contributing vital signs, lab biomarkers, age, and prior admission drivers shifting risk from the {result.baseRatePct.toFixed(1)}% baseline.
+            </p>
+          </div>
+          <span className="text-xs font-mono tabular-nums text-slate-600 shrink-0">
+            NEWS2 Proxy Score: {result.news2ProxyScore}
+          </span>
+        </div>
+
+        <ShapWaterfallChart
+          baseRatePct={result.baseRatePct}
+          finalProbPct={result.probability * 100}
+          items={result.shapContributions.map((c) => ({
+            label: c.label,
+            valueDisplay: c.valueDisplay,
+            deltaPct: c.probDeltaPct,
+          }))}
+        />
       </div>
     </section>
   );

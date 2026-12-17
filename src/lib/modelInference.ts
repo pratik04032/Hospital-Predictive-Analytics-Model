@@ -309,11 +309,13 @@ export interface BiomarkerStatus {
 
 export interface VitalsLabsRiskResult {
   probability: number;
+  baseRatePct: number;
   riskTier: 'High' | 'Elevated' | 'Low';
   abnormalCount: number;
   news2ProxyScore: number;
   biomarkers: BiomarkerStatus[];
   topDrivers: BiomarkerStatus[];
+  shapContributions: ShapContribution[];
   recommendedAction: string;
   summaryNote: string;
 }
@@ -474,13 +476,58 @@ export function computeVitalsLabsReadmissionRisk(input: VitalsLabsInput): Vitals
       ? `Vitals/Labs: ${abnormalLabels.join(', ')}${input.priorAdmission30d ? ' + prior 30d admit' : ''}`
       : `Stable discharge vitals & labs (Age ${input.age})`;
 
+  const rawShapFeatures: ShapContribution[] = [
+    {
+      feature: 'prior_admission_30d',
+      label: 'Prior Admit ≤ 30d',
+      valueDisplay: input.priorAdmission30d ? 'Yes (Recent Readmit)' : 'No (> 30d)',
+      shapLogOdds: priorAdmitImpact,
+      probDeltaPct: 0,
+    },
+    {
+      feature: 'patient_age',
+      label: 'Patient Age Factor',
+      valueDisplay: `${input.age} yrs`,
+      shapLogOdds: ageImpact,
+      probDeltaPct: 0,
+    },
+    ...biomarkers.map((b) => ({
+      feature: `vital_lab_${b.key}`,
+      label: b.label,
+      valueDisplay: `${b.valueText} · ${b.status}`,
+      shapLogOdds: b.logOddsImpact,
+      probDeltaPct: 0,
+    })),
+  ];
+
+  const baseProb = applyIsotonicCalibration(sigmoid(baseLogit), input.hospitalBranch);
+  const deltaFromBasePct = (probability - baseProb) * 100;
+  const sumLogOddsDelta = totalLogit - baseLogit;
+  const totalAbsLogOdds =
+    rawShapFeatures.reduce((acc, item) => acc + Math.abs(item.shapLogOdds), 0) || 1;
+
+  const shapContributions: ShapContribution[] = rawShapFeatures
+    .map((item) => {
+      const approxPct =
+        Math.abs(sumLogOddsDelta) > 0.05
+          ? (item.shapLogOdds / sumLogOddsDelta) * deltaFromBasePct
+          : (item.shapLogOdds / totalAbsLogOdds) * 6;
+      return {
+        ...item,
+        probDeltaPct: Number(approxPct.toFixed(1)),
+      };
+    })
+    .sort((a, b) => Math.abs(b.shapLogOdds) - Math.abs(a.shapLogOdds));
+
   return {
     probability,
+    baseRatePct: Number((baseProb * 100).toFixed(1)),
     riskTier,
     abnormalCount,
     news2ProxyScore,
     biomarkers,
     topDrivers,
+    shapContributions,
     recommendedAction,
     summaryNote,
   };
