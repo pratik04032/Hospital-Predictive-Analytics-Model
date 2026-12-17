@@ -1375,4 +1375,237 @@ export const REGIONAL_CALIBRATION_CURVES: RegionalCalibrationBin[] = [
   },
 ];
 
+export interface HospitalCostBreakdown {
+  branch: HospitalBranch;
+  avgIndexEpisodeInr: number;
+  avgReadmitCostInr: number;
+  monthlyPreventableSpendLakhs: number;
+  monthlyInterventionCostLakhs: number;
+  monthlyGrossSavingsLakhs: number;
+  monthlyNetSavingsLakhs: number;
+  gstLeakageRecoveredCr: number;
+  roiMultiple: number;
+}
+
+export const HOSPITAL_COST_BREAKDOWNS: HospitalCostBreakdown[] = [
+  {
+    branch: 'Bandra West',
+    avgIndexEpisodeInr: 128400,
+    avgReadmitCostInr: 56400,
+    monthlyPreventableSpendLakhs: 142.8,
+    monthlyInterventionCostLakhs: 12.6,
+    monthlyGrossSavingsLakhs: 54.4,
+    monthlyNetSavingsLakhs: 41.8,
+    gstLeakageRecoveredCr: 5.4,
+    roiMultiple: 4.3,
+  },
+  {
+    branch: 'Andheri East',
+    avgIndexEpisodeInr: 78900,
+    avgReadmitCostInr: 45800,
+    monthlyPreventableSpendLakhs: 118.2,
+    monthlyInterventionCostLakhs: 10.2,
+    monthlyGrossSavingsLakhs: 43.9,
+    monthlyNetSavingsLakhs: 33.7,
+    gstLeakageRecoveredCr: 4.7,
+    roiMultiple: 4.3,
+  },
+  {
+    branch: 'Dadar Central',
+    avgIndexEpisodeInr: 86200,
+    avgReadmitCostInr: 49200,
+    monthlyPreventableSpendLakhs: 109.6,
+    monthlyInterventionCostLakhs: 8.9,
+    monthlyGrossSavingsLakhs: 36.8,
+    monthlyNetSavingsLakhs: 27.9,
+    gstLeakageRecoveredCr: 4.1,
+    roiMultiple: 4.1,
+  },
+  {
+    branch: 'Thane Hub',
+    avgIndexEpisodeInr: 64500,
+    avgReadmitCostInr: 41200,
+    monthlyPreventableSpendLakhs: 82.4,
+    monthlyInterventionCostLakhs: 7.4,
+    monthlyGrossSavingsLakhs: 27.3,
+    monthlyNetSavingsLakhs: 19.9,
+    gstLeakageRecoveredCr: 4.2,
+    roiMultiple: 3.7,
+  },
+];
+
+export interface DoctorWorkloadRecord {
+  id: string;
+  doctorName: string;
+  specialty: string;
+  hospitalBranch: HospitalBranch;
+  activeInpatients: number;
+  maxSafeCaseload: number;
+  highRiskDischargesT24h: number;
+  pendingDischargeSummaries: number;
+  weeklyDutyHours: number;
+  avgPanelReadmitProb: number;
+  shiftWindow: string;
+}
+
+export const DOCTOR_WORKLOAD_ROSTER: DoctorWorkloadRecord[] = [
+  {
+    id: 'DOC-BW-01',
+    doctorName: 'Dr. Arvind Deshmukh',
+    specialty: 'Cardiology (HF Unit)',
+    hospitalBranch: 'Bandra West',
+    activeInpatients: 25,
+    maxSafeCaseload: 20,
+    highRiskDischargesT24h: 7,
+    pendingDischargeSummaries: 5,
+    weeklyDutyHours: 64,
+    avgPanelReadmitProb: 0.39,
+    shiftWindow: '07:30–17:30 IST · ICCU + Ward',
+  },
+  {
+    id: 'DOC-BW-02',
+    doctorName: 'Dr. Kavita Rao',
+    specialty: 'Nephrology',
+    hospitalBranch: 'Bandra West',
+    activeInpatients: 15,
+    maxSafeCaseload: 20,
+    highRiskDischargesT24h: 3,
+    pendingDischargeSummaries: 1,
+    weeklyDutyHours: 48,
+    avgPanelReadmitProb: 0.28,
+    shiftWindow: '09:00–17:00 IST · Renal Wing',
+  },
+  {
+    id: 'DOC-BW-03',
+    doctorName: 'Dr. Sameer Merchant',
+    specialty: 'Internal Medicine',
+    hospitalBranch: 'Bandra West',
+    activeInpatients: 19,
+    maxSafeCaseload: 21,
+    highRiskDischargesT24h: 4,
+    pendingDischargeSummaries: 2,
+    weeklyDutyHours: 53,
+    avgPanelReadmitProb: 0.24,
+    shiftWindow: '08:00–16:30 IST · General Ward',
+  },
+  {
+    id: 'DOC-AE-01',
+    doctorName: 'Dr. Rohan Kulkarni',
+    specialty: 'Orthopedics & Trauma',
+    hospitalBranch: 'Andheri East',
+    activeInpatients: 24,
+    maxSafeCaseload: 21,
+    highRiskDischargesT24h: 6,
+    pendingDischargeSummaries: 4,
+    weeklyDutyHours: 61,
+    avgPanelReadmitProb: 0.31,
+    shiftWindow: '08:00–18:00 IST · Ortho Trauma',
+  },
+  {
+    id: 'DOC-AE-02',
+    doctorName: 'Dr. Sneha Joshi',
+    specialty: 'Internal Medicine',
+    hospitalBranch: 'Andheri East',
+    activeInpatients: 14,
+    maxSafeCaseload: 20,
+    highRiskDischargesT24h: 2,
+    pendingDischargeSummaries: 1,
+    weeklyDutyHours: 46,
+    avgPanelReadmitProb: 0.19,
+    shiftWindow: '09:00–17:00 IST · Observation',
+  },
+  {
+    id: 'DOC-AE-03',
+    doctorName: 'Dr. Vikramaditya Sen',
+    specialty: 'Acute Care & Surgery',
+    hospitalBranch: 'Andheri East',
+    activeInpatients: 18,
+    maxSafeCaseload: 20,
+    highRiskDischargesT24h: 4,
+    pendingDischargeSummaries: 2,
+    weeklyDutyHours: 52,
+    avgPanelReadmitProb: 0.23,
+    shiftWindow: '08:30–17:00 IST · Surgical Recovery',
+  },
+  {
+    id: 'DOC-DC-01',
+    doctorName: 'Dr. Meera Nair',
+    specialty: 'Pulmonology & COPD',
+    hospitalBranch: 'Dadar Central',
+    activeInpatients: 23,
+    maxSafeCaseload: 19,
+    highRiskDischargesT24h: 6,
+    pendingDischargeSummaries: 5,
+    weeklyDutyHours: 63,
+    avgPanelReadmitProb: 0.41,
+    shiftWindow: '07:30–17:30 IST · Resp ICU',
+  },
+  {
+    id: 'DOC-DC-02',
+    doctorName: 'Dr. Harshad Patwardhan',
+    specialty: 'Geriatric Medicine',
+    hospitalBranch: 'Dadar Central',
+    activeInpatients: 14,
+    maxSafeCaseload: 20,
+    highRiskDischargesT24h: 2,
+    pendingDischargeSummaries: 1,
+    weeklyDutyHours: 47,
+    avgPanelReadmitProb: 0.26,
+    shiftWindow: '09:00–17:00 IST · Geriatric Wing',
+  },
+  {
+    id: 'DOC-DC-03',
+    doctorName: 'Dr. Anjali Gokhale',
+    specialty: 'Internal Medicine',
+    hospitalBranch: 'Dadar Central',
+    activeInpatients: 17,
+    maxSafeCaseload: 20,
+    highRiskDischargesT24h: 3,
+    pendingDischargeSummaries: 2,
+    weeklyDutyHours: 51,
+    avgPanelReadmitProb: 0.25,
+    shiftWindow: '08:30–16:30 IST · Medical Ward',
+  },
+  {
+    id: 'DOC-TH-01',
+    doctorName: 'Dr. Priya Sawant',
+    specialty: 'Endocrinology & Metabolic',
+    hospitalBranch: 'Thane Hub',
+    activeInpatients: 22,
+    maxSafeCaseload: 19,
+    highRiskDischargesT24h: 5,
+    pendingDischargeSummaries: 4,
+    weeklyDutyHours: 59,
+    avgPanelReadmitProb: 0.36,
+    shiftWindow: '08:00–17:30 IST · Metabolic Unit',
+  },
+  {
+    id: 'DOC-TH-02',
+    doctorName: 'Dr. Nikhil Bapat',
+    specialty: 'Infectious Disease',
+    hospitalBranch: 'Thane Hub',
+    activeInpatients: 13,
+    maxSafeCaseload: 20,
+    highRiskDischargesT24h: 2,
+    pendingDischargeSummaries: 1,
+    weeklyDutyHours: 45,
+    avgPanelReadmitProb: 0.17,
+    shiftWindow: '09:00–17:00 IST · Fever & ID Ward',
+  },
+  {
+    id: 'DOC-TH-03',
+    doctorName: 'Dr. Farhan Qureshi',
+    specialty: 'Critical Care Step-Down',
+    hospitalBranch: 'Thane Hub',
+    activeInpatients: 18,
+    maxSafeCaseload: 20,
+    highRiskDischargesT24h: 4,
+    pendingDischargeSummaries: 2,
+    weeklyDutyHours: 54,
+    avgPanelReadmitProb: 0.29,
+    shiftWindow: '08:00–17:00 IST · Step-Down HDU',
+  },
+];
+
+
 

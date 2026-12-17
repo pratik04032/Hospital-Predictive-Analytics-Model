@@ -20,15 +20,17 @@ import { OverviewSection } from './components/OverviewSection';
 import { DataAuditSection } from './components/DataAuditSection';
 import { ModelsExplainabilitySection } from './components/ModelsExplainabilitySection';
 import { OperationsFairnessSection } from './components/OperationsFairnessSection';
+import { CostWorkloadSection } from './components/CostWorkloadSection';
 import { DeliverablesSection } from './components/DeliverablesSection';
 
-type ActiveView = 'overview' | 'audit' | 'models' | 'operations' | 'deliverables';
+type ActiveView = 'overview' | 'audit' | 'models' | 'operations' | 'workload' | 'deliverables';
 
 const NAV_ITEMS: { id: ActiveView; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'audit', label: 'Data Audit' },
   { id: 'models', label: 'Models & XAI' },
   { id: 'operations', label: 'Operations' },
+  { id: 'workload', label: 'Cost & Workload' },
   { id: 'deliverables', label: 'Deliverables' },
 ];
 
@@ -244,6 +246,13 @@ export default function App() {
                 if (user) await loadCapacityPlans(user.uid);
               }}
               onRequireSignIn={handleAuthAction}
+              selectedBranch={selectedBranch}
+              onSelectBranch={setSelectedBranch}
+            />
+          )}
+
+          {activeView === 'workload' && (
+            <CostWorkloadSection
               selectedBranch={selectedBranch}
               onSelectBranch={setSelectedBranch}
             />

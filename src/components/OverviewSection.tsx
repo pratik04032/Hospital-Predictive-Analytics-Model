@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { ArrowRight, Building2, Trash2, Save, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Building2, Sparkles, Trash2, Save, CheckCircle2 } from 'lucide-react';
 import {
   DATASET_SUMMARY,
   HOSPITAL_COHORTS,
@@ -11,6 +11,10 @@ import {
   predictReadmissionRisk,
   type PatientSimulationInput,
 } from '../lib/modelInference';
+import {
+  fetchAiPatientBrief,
+  type AiPatientBriefResponse,
+} from '../lib/aiClient';
 import {
   saveRiskAssessment,
   removeRiskAssessment,
@@ -255,6 +259,9 @@ export function OverviewSection({
   >('All Hospitals');
   const [saving, setSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [aiBrief, setAiBrief] = useState<AiPatientBriefResponse | null>(null);
+  const [aiBriefLoading, setAiBriefLoading] = useState(false);
+  const [aiBriefError, setAiBriefError] = useState<string | null>(null);
   const simulatorRef = useRef<HTMLElement | null>(null);
 
   const cohortBranchFilter = selectedBranch ?? internalBranchFilter;
@@ -313,7 +320,27 @@ export function OverviewSection({
       creatinineMissing: false,
     });
     setSaveFeedback(null);
+    setAiBrief(null);
+    setAiBriefError(null);
     simulatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function handleGenerateAiBrief() {
+    setAiBriefLoading(true);
+    setAiBriefError(null);
+    try {
+      const brief = await fetchAiPatientBrief({
+        patient: simInput,
+        prediction,
+      });
+      setAiBrief(brief);
+    } catch (err) {
+      setAiBriefError(
+        err instanceof Error ? err.message : 'Unable to generate AI handover brief.',
+      );
+    } finally {
+      setAiBriefLoading(false);
+    }
   }
 
   async function handleSaveAssessment() {
@@ -859,6 +886,8 @@ export function OverviewSection({
                   onClick={() => {
                     setSimInput(preset.input);
                     setSaveFeedback(null);
+                    setAiBrief(null);
+                    setAiBriefError(null);
                   }}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     active
@@ -1063,15 +1092,26 @@ export function OverviewSection({
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleSaveAssessment}
-                  disabled={saving}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-teal-700 text-white rounded-lg hover:bg-teal-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  {saving ? 'Saving...' : user ? 'Save Scenario' : 'Sign In to Save'}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleGenerateAiBrief}
+                    disabled={aiBriefLoading}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-teal-800 border border-teal-700/30 bg-teal-50/70 rounded-lg hover:bg-teal-100/70 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {aiBriefLoading ? 'Generating Brief...' : 'AI Cost & Workload Brief'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveAssessment}
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-teal-700 text-white rounded-lg hover:bg-teal-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    {saving ? 'Saving...' : user ? 'Save Scenario' : 'Sign In to Save'}
+                  </button>
+                </div>
               </div>
 
               <div className="py-3 border-b border-slate-200 text-sm">
@@ -1090,6 +1130,42 @@ export function OverviewSection({
 
               {saveFeedback && (
                 <p className="mt-3 text-xs text-teal-800 font-medium">{saveFeedback}</p>
+              )}
+
+              {aiBriefError && (
+                <div className="mt-3 border border-red-200 bg-red-50/70 rounded-lg px-3 py-2 text-xs text-red-800">
+                  {aiBriefError}
+                </div>
+              )}
+
+              {aiBrief && (
+                <div className="mt-4 bg-slate-50/80 border border-slate-200 rounded-lg p-3.5 space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-teal-800">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      AI Pre-Discharge Clinical &amp; Cost Brief
+                    </span>
+                    <span className="font-mono tabular-nums text-slate-700">
+                      Exposure ₹{aiBrief.costExposureInr.toLocaleString('en-IN')} · Net Save{' '}
+                      <strong className="text-teal-800">
+                        ₹{aiBrief.estimatedNetSaveInr.toLocaleString('en-IN')}
+                      </strong>
+                    </span>
+                  </div>
+                  <p className="text-slate-800 leading-relaxed">{aiBrief.clinicalBrief}</p>
+                  <div className="text-slate-700">
+                    <strong className="text-slate-900">Physician Workload Delegation:</strong>{' '}
+                    {aiBrief.physicianWorkloadNote}
+                  </div>
+                  <ul className="space-y-1 text-slate-700 pt-1">
+                    {aiBrief.priorityActions.map((act, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="font-mono text-teal-800 font-semibold">{i + 1}.</span>
+                        <span>{act}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
 
               <div className="mt-5">
