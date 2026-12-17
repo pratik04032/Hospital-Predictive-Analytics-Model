@@ -30,6 +30,7 @@ import {
   type AiCostWorkloadAnalysisResponse,
 } from '../lib/aiClient';
 import type { HospitalBranch } from '../lib/firebase';
+import { DoctorWorkloadHeatmap } from './DoctorWorkloadHeatmap';
 
 interface CostWorkloadSectionProps {
   selectedBranch: 'All Hospitals' | HospitalBranch;
@@ -650,6 +651,14 @@ export function CostWorkloadSection({
           </div>
         </div>
       </section>
+
+      {/* Interactive Patient-to-Clinician Workload Heatmap Matrix across 4 Hospitals */}
+      <DoctorWorkloadHeatmap
+        roster={roster}
+        selectedBranch={selectedBranch}
+        onSelectBranch={onSelectBranch}
+        onRebalanceDoctor={handleRebalanceFromDoctor}
+      />
 
       {/* Doctor Workload Tracking & Interactive Caseload Rebalancer */}
       <section className="bg-white border border-slate-200 rounded-xl p-5">
