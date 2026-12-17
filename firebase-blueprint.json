@@ -1,0 +1,246 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated clinical analytics user profile with strict PII isolation.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["analyst"],
+          "description": "Standard clinical analyst role assigned on registration."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "RiskAssessment": {
+      "title": "RiskAssessment",
+      "description": "Saved 30-day patient readmission prediction scenario with top SHAP driver and action.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientAlias": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "hospitalBranch": {
+          "type": "string",
+          "enum": ["Bandra West", "Andheri East", "Dadar Central", "Thane Hub"]
+        },
+        "diagnosisText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "predictedProb": {
+          "type": "number"
+        },
+        "riskTier": {
+          "type": "string",
+          "enum": ["High", "Elevated", "Low"]
+        },
+        "recommendedAction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "topDriver": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "daysSinceLastAdmission": {
+          "type": "number"
+        },
+        "opdVisits90d": {
+          "type": "number"
+        },
+        "abnormalLabRatio": {
+          "type": "number"
+        },
+        "netBillInr": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "patientAlias",
+        "hospitalBranch",
+        "diagnosisText",
+        "predictedProb",
+        "riskTier",
+        "recommendedAction",
+        "topDriver",
+        "daysSinceLastAdmission",
+        "opdVisits90d",
+        "abnormalLabRatio",
+        "netBillInr",
+        "createdAt"
+      ]
+    },
+    "CapacityPlan": {
+      "title": "CapacityPlan",
+      "description": "Saved operational bed, nurse staffing, and follow-up call allocation scenario.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "hospitalBranch": {
+          "type": "string",
+          "enum": ["All Hospitals", "Bandra West", "Andheri East", "Dadar Central", "Thane Hub"]
+        },
+        "decisionThreshold": {
+          "type": "number"
+        },
+        "bufferBedsReserved": {
+          "type": "number"
+        },
+        "nurseFtesAllocated": {
+          "type": "number"
+        },
+        "dailyFollowupCalls": {
+          "type": "number"
+        },
+        "projectedNetSavingsInr": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "planName",
+        "hospitalBranch",
+        "decisionThreshold",
+        "bufferBedsReserved",
+        "nurseFtesAllocated",
+        "dailyFollowupCalls",
+        "projectedNetSavingsInr",
+        "createdAt"
+      ]
+    },
+    "AuditNote": {
+      "title": "AuditNote",
+      "description": "Saved clinical error analysis, fairness drift, or leakage review note.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "caseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "enum": ["False Negative", "False Positive", "Fairness Drift", "Leakage Check"]
+        },
+        "findingSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "mitigationAction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "Mitigated"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "caseId",
+        "category",
+        "findingSummary",
+        "mitigationAction",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private clinical user profile indexed by Firebase UID."
+    },
+    "/users/{userId}/riskAssessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/RiskAssessment" },
+      "description": "User-owned saved patient readmission risk simulations."
+    },
+    "/users/{userId}/capacityPlans/{planId}": {
+      "schema": { "$ref": "#/entities/CapacityPlan" },
+      "description": "User-owned saved operational hospital capacity plans."
+    },
+    "/users/{userId}/auditNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/AuditNote" },
+      "description": "User-owned error analysis and fairness audit notes."
+    }
+  }
+}

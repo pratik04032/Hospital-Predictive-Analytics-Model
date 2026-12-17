@@ -1,0 +1,195 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role == 'analyst'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRiskAssessment(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'patientAlias', 'hospitalBranch', 'diagnosisText',
+          'predictedProb', 'riskTier', 'recommendedAction', 'topDriver',
+          'daysSinceLastAdmission', 'opdVisits90d', 'abnormalLabRatio',
+          'netBillInr', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'patientAlias', 'hospitalBranch', 'diagnosisText',
+          'predictedProb', 'riskTier', 'recommendedAction', 'topDriver',
+          'daysSinceLastAdmission', 'opdVisits90d', 'abnormalLabRatio',
+          'netBillInr', 'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.patientAlias is string && data.patientAlias.size() >= 1 && data.patientAlias.size() <= 80
+        && data.hospitalBranch in ['Bandra West', 'Andheri East', 'Dadar Central', 'Thane Hub']
+        && data.diagnosisText is string && data.diagnosisText.size() >= 1 && data.diagnosisText.size() <= 300
+        && data.predictedProb is number && data.predictedProb >= 0 && data.predictedProb <= 1
+        && data.riskTier in ['High', 'Elevated', 'Low']
+        && data.recommendedAction is string && data.recommendedAction.size() >= 1 && data.recommendedAction.size() <= 200
+        && data.topDriver is string && data.topDriver.size() >= 1 && data.topDriver.size() <= 120
+        && data.daysSinceLastAdmission is number && data.daysSinceLastAdmission >= 0 && data.daysSinceLastAdmission <= 3650
+        && data.opdVisits90d is number && data.opdVisits90d >= 0 && data.opdVisits90d <= 200
+        && data.abnormalLabRatio is number && data.abnormalLabRatio >= 0 && data.abnormalLabRatio <= 1
+        && data.netBillInr is number && data.netBillInr >= 0 && data.netBillInr <= 10000000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCapacityPlan(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'planName', 'hospitalBranch', 'decisionThreshold',
+          'bufferBedsReserved', 'nurseFtesAllocated', 'dailyFollowupCalls',
+          'projectedNetSavingsInr', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'planName', 'hospitalBranch', 'decisionThreshold',
+          'bufferBedsReserved', 'nurseFtesAllocated', 'dailyFollowupCalls',
+          'projectedNetSavingsInr', 'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 120
+        && data.hospitalBranch in ['All Hospitals', 'Bandra West', 'Andheri East', 'Dadar Central', 'Thane Hub']
+        && data.decisionThreshold is number && data.decisionThreshold >= 0.1 && data.decisionThreshold <= 0.9
+        && data.bufferBedsReserved is number && data.bufferBedsReserved >= 0 && data.bufferBedsReserved <= 1000
+        && data.nurseFtesAllocated is number && data.nurseFtesAllocated >= 0 && data.nurseFtesAllocated <= 500
+        && data.dailyFollowupCalls is number && data.dailyFollowupCalls >= 0 && data.dailyFollowupCalls <= 10000
+        && data.projectedNetSavingsInr is number && data.projectedNetSavingsInr >= -100000000 && data.projectedNetSavingsInr <= 1000000000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditNote(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'caseId', 'category', 'findingSummary',
+          'mitigationAction', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'caseId', 'category', 'findingSummary',
+          'mitigationAction', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.caseId is string && data.caseId.size() >= 1 && data.caseId.size() <= 60
+        && data.category in ['False Negative', 'False Positive', 'Fairness Drift', 'Leakage Check']
+        && data.findingSummary is string && data.findingSummary.size() >= 1 && data.findingSummary.size() <= 600
+        && data.mitigationAction is string && data.mitigationAction.size() >= 1 && data.mitigationAction.size() <= 400
+        && data.status in ['Open', 'Mitigated']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+
+      match /riskAssessments/{assessmentId} {
+        allow get: if isValidId(userId) && isValidId(assessmentId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(assessmentId)
+          && isOwner(userId)
+          && isValidRiskAssessment(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userExists(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(assessmentId) && isOwner(userId);
+      }
+
+      match /capacityPlans/{planId} {
+        allow get: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(planId)
+          && isOwner(userId)
+          && isValidCapacityPlan(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userExists(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+      }
+
+      match /auditNotes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && isValidAuditNote(incoming(), userId)
+          && incoming().status == 'Open'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && existing().status != 'Mitigated'
+          && isValidAuditNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().caseId == existing().caseId
+          && incoming().category == existing().category
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['findingSummary', 'mitigationAction', 'status', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      }
+    }
+  }
+}

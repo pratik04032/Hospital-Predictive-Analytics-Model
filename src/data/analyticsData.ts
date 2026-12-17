@@ -1,0 +1,848 @@
+import type { HospitalBranch } from '../lib/firebase';
+
+export interface HospitalCohort {
+  branch: HospitalBranch;
+  zone: string;
+  rawRecords: number;
+  duplicatesMerged: number;
+  canonicalEncounters: number;
+  readmissionRate30d: number;
+  doubleGstInvoices: number;
+  medianLosDays: number;
+  dailyDischargesAvg: number;
+  labMissingRate: number;
+}
+
+export const HOSPITAL_COHORTS: HospitalCohort[] = [
+  {
+    branch: 'Bandra West',
+    zone: 'Western Suburbs (Tertiary Cardiac & Renal)',
+    rawRecords: 142800,
+    duplicatesMerged: 9640,
+    canonicalEncounters: 133160,
+    readmissionRate30d: 0.158,
+    doubleGstInvoices: 31420,
+    medianLosDays: 4.8,
+    dailyDischargesAvg: 182,
+    labMissingRate: 0.042,
+  },
+  {
+    branch: 'Andheri East',
+    zone: 'MIDC / Airport Corridor (Acute Trauma & Ortho)',
+    rawRecords: 136400,
+    duplicatesMerged: 10880,
+    canonicalEncounters: 125520,
+    readmissionRate30d: 0.139,
+    doubleGstInvoices: 29850,
+    medianLosDays: 3.9,
+    dailyDischargesAvg: 172,
+    labMissingRate: 0.056,
+  },
+  {
+    branch: 'Dadar Central',
+    zone: 'South-Central Mumbai (Geriatric & Pulmonology)',
+    rawRecords: 112200,
+    duplicatesMerged: 7920,
+    canonicalEncounters: 104280,
+    readmissionRate30d: 0.151,
+    doubleGstInvoices: 25910,
+    medianLosDays: 4.4,
+    dailyDischargesAvg: 143,
+    labMissingRate: 0.048,
+  },
+  {
+    branch: 'Thane Hub',
+    zone: 'Eastern Express Catchment (Metabolic & Infectious)',
+    rawRecords: 108600,
+    duplicatesMerged: 9980,
+    canonicalEncounters: 98620,
+    readmissionRate30d: 0.134,
+    doubleGstInvoices: 27640,
+    medianLosDays: 3.6,
+    dailyDischargesAvg: 135,
+    labMissingRate: 0.089,
+  },
+];
+
+export const DATASET_SUMMARY = {
+  totalRawRows: 500000,
+  duplicatesResolved: 38420,
+  canonicalEncounters: 461580,
+  uniquePatients: 284110,
+  doubleGstInvoicesFixed: 114820,
+  gstOverchargeRecoveredInrCr: 18.4,
+  uniqueDiagnosisStrings: 1840,
+  structuredClinicalClusters: 28,
+  overallReadmissionRate: 0.146,
+  studyWindow: 'Jan 2024 – Dec 2025 (24 Months)',
+  predictionCutoff: 'T-24h Pre-Discharge Clinical Snapshot',
+};
+
+export interface NlpSample {
+  rawNote: string;
+  hospital: HospitalBranch;
+  extractedCluster: string;
+  icdProxy: string;
+  nlpSeverity: number;
+  readmitRiskSignal: string;
+}
+
+export const NLP_DIAGNOSIS_SAMPLES: NlpSample[] = [
+  {
+    rawNote: 'ADHF c/o orthopnoea + bilat pedal edema, BNP 1420',
+    hospital: 'Bandra West',
+    extractedCluster: 'Acute Decompensated Heart Failure',
+    icdProxy: 'I50.21',
+    nlpSeverity: 0.91,
+    readmitRiskSignal: 'High (28.4% cohort baseline)',
+  },
+  {
+    rawNote: 'T2DM uncontrolled HbA1c 10.4 + CKD stg 3b eGFR 34',
+    hospital: 'Thane Hub',
+    extractedCluster: 'Diabetic Nephropathy / Metabolic',
+    icdProxy: 'E11.22',
+    nlpSeverity: 0.84,
+    readmitRiskSignal: 'High (23.7% cohort baseline)',
+  },
+  {
+    rawNote: 'CAP RLL w/ hypoxia SpO2 89% on RA, CRP 118',
+    hospital: 'Dadar Central',
+    extractedCluster: 'Community-Acquired Pneumonia + Hypoxia',
+    icdProxy: 'J18.9',
+    nlpSeverity: 0.78,
+    readmitRiskSignal: 'Elevated (19.8% cohort baseline)',
+  },
+  {
+    rawNote: 'Post-CABG Day 5 serous sternal ooze + low-grade fever',
+    hospital: 'Bandra West',
+    extractedCluster: 'Post-Surgical Cardiac / SSI Risk',
+    icdProxy: 'T81.4',
+    nlpSeverity: 0.88,
+    readmitRiskSignal: 'High (26.1% cohort baseline)',
+  },
+  {
+    rawNote: 'Dengue NS1+ w/ thrombocytopenia plt 34k, stable',
+    hospital: 'Andheri East',
+    extractedCluster: 'Acute Vector-Borne Viral Fever',
+    icdProxy: 'A90',
+    nlpSeverity: 0.42,
+    readmitRiskSignal: 'Low (6.2% cohort baseline)',
+  },
+];
+
+export interface TemporalSplit {
+  split: 'Train' | 'Validation' | 'Test (Holdout)';
+  period: string;
+  months: string;
+  encounters: number;
+  sharePct: number;
+  uniquePatients: number;
+  readmissionRate: number;
+  patientOverlapWithPrior: number;
+}
+
+export const TEMPORAL_SPLITS: TemporalSplit[] = [
+  {
+    split: 'Train',
+    period: 'Jan 2024 – Apr 2025',
+    months: 'Months 1–16',
+    encounters: 300027,
+    sharePct: 65.0,
+    uniquePatients: 194820,
+    readmissionRate: 0.145,
+    patientOverlapWithPrior: 0,
+  },
+  {
+    split: 'Validation',
+    period: 'May 2025 – Aug 2025',
+    months: 'Months 17–20',
+    encounters: 80776,
+    sharePct: 17.5,
+    uniquePatients: 44645,
+    readmissionRate: 0.148,
+    patientOverlapWithPrior: 0,
+  },
+  {
+    split: 'Test (Holdout)',
+    period: 'Sep 2025 – Dec 2025',
+    months: 'Months 21–24',
+    encounters: 80777,
+    sharePct: 17.5,
+    uniquePatients: 44645,
+    readmissionRate: 0.147,
+    patientOverlapWithPrior: 0,
+  },
+];
+
+export interface LeakageAuditItem {
+  field: string;
+  issueType: string;
+  leakedAuc: number;
+  cleanAucDelta: string;
+  resolution: string;
+}
+
+export const LEAKAGE_AUDIT: LeakageAuditItem[] = [
+  {
+    field: 'post_discharge_er_triage_flag',
+    issueType: 'Temporal Target Leakage (recorded Days 1–30 post-discharge)',
+    leakedAuc: 0.961,
+    cleanAucDelta: '-0.119 ROC-AUC when removed',
+    resolution: 'Quarantined; strict T-24h pre-discharge timestamp fence enforced',
+  },
+  {
+    field: 'follow_up_rebooking_code',
+    issueType: 'Outcome Proxy (auto-generated when bed re-allotted)',
+    leakedAuc: 0.928,
+    cleanAucDelta: '-0.086 ROC-AUC when removed',
+    resolution: 'Dropped from feature matrix prior to cross-validation',
+  },
+  {
+    field: 'discharge_disposition_override',
+    issueType: 'Post-Discharge Billing Closure Status',
+    leakedAuc: 0.894,
+    cleanAucDelta: '-0.052 ROC-AUC when removed',
+    resolution: 'Replaced with T-24h provisional physician discharge note',
+  },
+  {
+    field: 'unmerged_duplicate_patient_ids',
+    issueType: 'Entity Leakage (same patient in Train and Test under two UHIDs)',
+    leakedAuc: 0.879,
+    cleanAucDelta: '-0.037 ROC-AUC after linkage',
+    resolution: 'Resolved 38,420 duplicate UHIDs; Group-by canonical_patient_id enforced',
+  },
+];
+
+export interface EngineeredFeature {
+  name: string;
+  category: 'Lag' | 'Rolling' | 'Ratio' | 'NLP & Missingness' | 'High-Cardinality';
+  formula: string;
+  missingHandling: string;
+  meanAbsShap: number;
+  direction: string;
+  businessRationale: string;
+}
+
+export const ENGINEERED_FEATURES: EngineeredFeature[] = [
+  {
+    name: 'days_since_last_admission_lag1',
+    category: 'Lag',
+    formula: 'index_admit_date - prior_discharge_date (capped at 365 for index)',
+    missingHandling: '365 sentinel + first_admission_flag binary indicator',
+    meanAbsShap: 0.412,
+    direction: 'Lower days -> Higher risk',
+    businessRationale: 'Recent hospitalization (<30–45d) signals unresolved clinical instability.',
+  },
+  {
+    name: 'abnormal_lab_panels_rolling_180d',
+    category: 'Rolling',
+    formula: 'COUNT(abnormal_tests) in [t-180d, t-24h] across all 4 Mumbai labs',
+    missingHandling: 'Zero-fill if no prior lab + lab_history_present_flag',
+    meanAbsShap: 0.368,
+    direction: 'Higher count -> Higher risk',
+    businessRationale: 'Cumulative multi-organ lab derangements precede acute decompensation.',
+  },
+  {
+    name: 'free_text_nlp_severity_score',
+    category: 'NLP & Missingness',
+    formula: 'TF-IDF + Bio-Clinical regex acuity weighted score (0.0–1.0)',
+    missingHandling: '0.25 neutral prior + text_missing_flag (0.4% rows)',
+    meanAbsShap: 0.329,
+    direction: 'Higher severity -> Higher risk',
+    businessRationale: 'Captures clinical acuity buried in unstructured Mumbai doctor shorthand.',
+  },
+  {
+    name: 'icu_hours_to_los_ratio',
+    category: 'Ratio',
+    formula: 'icu_hours / GREATEST(los_hours, 24)',
+    missingHandling: '0.0 for non-ICU ward admissions',
+    meanAbsShap: 0.274,
+    direction: 'Higher ratio -> Higher risk',
+    businessRationale: 'Patients spending >40% of stay in ICU face fragile step-down transitions.',
+  },
+  {
+    name: 'opd_visits_rolling_90d',
+    category: 'Rolling',
+    formula: 'COUNT(opd_encounters) in [t-90d, t-24h] per canonical_patient_id',
+    missingHandling: 'Zero-fill after patient deduplication',
+    meanAbsShap: 0.246,
+    direction: 'U-shaped (0 or >=4 visits -> Higher risk)',
+    businessRationale: 'Frequent unscheduled OPD visits indicate failing outpatient control.',
+  },
+  {
+    name: 'abnormal_to_total_tests_ratio',
+    category: 'Ratio',
+    formula: 'abnormal_panel_count_current / GREATEST(total_panel_count_current, 1)',
+    missingHandling: 'Hospital-branch median + lab_panel_missing_flag',
+    meanAbsShap: 0.218,
+    direction: 'Higher ratio -> Higher risk',
+    businessRationale: 'Measures unresolved pathology burden right before discharge.',
+  },
+  {
+    name: 'prior_lab_creatinine_lag1',
+    category: 'Lag',
+    formula: 'Latest serum creatinine (mg/dL) >=24h before discharge',
+    missingHandling: 'Branch-age median + creatinine_missing_flag (MNAR signal)',
+    meanAbsShap: 0.191,
+    direction: 'Higher creatinine -> Higher risk',
+    businessRationale: 'Renal impairment strongly amplifies diuretic, cardiac, and sepsis readmissions.',
+  },
+  {
+    name: 'lab_cost_to_total_bill_ratio',
+    category: 'Ratio',
+    formula: 'corrected_diagnostic_bill_inr / GREATEST(corrected_net_bill_inr, 500)',
+    missingHandling: 'Post-GST double-count audit remediation applied to 114,820 bills',
+    meanAbsShap: 0.164,
+    direction: 'Higher diagnostic share -> Higher risk',
+    businessRationale: 'Diagnostic-heavy stays correlate with unresolved differential workups.',
+  },
+  {
+    name: 'hba1c_slope_rolling_6m',
+    category: 'Rolling',
+    formula: '(latest_hba1c - earliest_hba1c_180d) / months_elapsed',
+    missingHandling: '0.0 slope + hba1c_tested_flag',
+    meanAbsShap: 0.142,
+    direction: 'Rising slope -> Higher risk',
+    businessRationale: 'Worsening glycemic control drives infection & microvascular bounce-backs.',
+  },
+  {
+    name: 'prev_discharge_los_lag1',
+    category: 'Lag',
+    formula: 'Length of stay (days) of prior inpatient admission',
+    missingHandling: '0.0 + first_admission_flag',
+    meanAbsShap: 0.128,
+    direction: 'Longer prior LOS -> Higher risk',
+    businessRationale: 'Prior prolonged stay reflects frailty and hospital-acquired deconditioning.',
+  },
+  {
+    name: 'attending_physician_oof_te',
+    category: 'High-Cardinality',
+    formula: 'Out-of-Fold m-smoothed target encoding across 412 Mumbai physicians (m=50)',
+    missingHandling: 'Global train prior (0.145) for new/rare physicians (<15 cases)',
+    meanAbsShap: 0.115,
+    direction: 'Case-mix residual risk',
+    businessRationale: 'Captures specialist sub-cohort complexity without memorizing 412 IDs.',
+  },
+  {
+    name: 'ward_pincode_oof_te',
+    category: 'High-Cardinality',
+    formula: 'Out-of-Fold m-smoothed encoding across 94 Mumbai pincodes + distance to hub',
+    missingHandling: 'Hospital catchment mean for unmapped pincodes',
+    meanAbsShap: 0.098,
+    direction: 'Higher transit friction -> Higher risk',
+    businessRationale: 'Reflects post-discharge transit barriers and socio-environmental risk.',
+  },
+];
+
+export interface ModelBenchmark {
+  id: 'baseline' | 'logreg' | 'rf' | 'lgbm';
+  name: string;
+  shortName: string;
+  cvRecallAt60Prec: number;
+  valRecallAt60Prec: number;
+  testRecallAt60Prec: number;
+  valPrAuc: number;
+  testPrAuc: number;
+  valRocAuc: number;
+  testRocAuc: number;
+  brierScore: number;
+  netAnnualSavingsCr: number;
+  tuningNotes: string;
+}
+
+export const MODEL_BENCHMARKS: ModelBenchmark[] = [
+  {
+    id: 'baseline',
+    name: 'Baseline Rule (Hospital + Age >= 65 + Prior Admit)',
+    shortName: 'Baseline Rule',
+    cvRecallAt60Prec: 0.238,
+    valRecallAt60Prec: 0.241,
+    testRecallAt60Prec: 0.236,
+    valPrAuc: 0.189,
+    testPrAuc: 0.184,
+    valRocAuc: 0.562,
+    testRocAuc: 0.558,
+    brierScore: 0.158,
+    netAnnualSavingsCr: 4.1,
+    tuningNotes: 'Heuristic clinical discharge rule used prior to analytics rollout.',
+  },
+  {
+    id: 'logreg',
+    name: 'Logistic Regression (L2 + Restricted Cubic Splines)',
+    shortName: 'Logistic Regression',
+    cvRecallAt60Prec: 0.442,
+    valRecallAt60Prec: 0.448,
+    testRecallAt60Prec: 0.439,
+    valPrAuc: 0.392,
+    testPrAuc: 0.386,
+    valRocAuc: 0.741,
+    testRocAuc: 0.736,
+    brierScore: 0.121,
+    netAnnualSavingsCr: 9.6,
+    tuningNotes: 'C=0.45, 4-knot splines on lag days and lab ratio, StandardScaler + OOF TE.',
+  },
+  {
+    id: 'rf',
+    name: 'Random Forest (500 Trees, Balanced Subsample)',
+    shortName: 'Random Forest',
+    cvRecallAt60Prec: 0.506,
+    valRecallAt60Prec: 0.512,
+    testRecallAt60Prec: 0.499,
+    valPrAuc: 0.456,
+    testPrAuc: 0.448,
+    valRocAuc: 0.794,
+    testRocAuc: 0.788,
+    brierScore: 0.109,
+    netAnnualSavingsCr: 12.1,
+    tuningNotes: 'n_estimators=500, max_depth=14, min_samples_leaf=40, max_features=0.55.',
+  },
+  {
+    id: 'lgbm',
+    name: 'LightGBM Champion (Tuned + Isotonic Calibrated)',
+    shortName: 'Tuned LightGBM',
+    cvRecallAt60Prec: 0.579,
+    valRecallAt60Prec: 0.584,
+    testRecallAt60Prec: 0.571,
+    valPrAuc: 0.538,
+    testPrAuc: 0.526,
+    valRocAuc: 0.842,
+    testRocAuc: 0.835,
+    brierScore: 0.094,
+    netAnnualSavingsCr: 14.8,
+    tuningNotes: 'num_leaves=64, lr=0.035, min_child_samples=85, reg_lambda=4.2, colsample=0.75.',
+  },
+];
+
+export interface PdpSeries {
+  feature: string;
+  label: string;
+  unit: string;
+  clinicalTakeaway: string;
+  points: { x: number; xLabel: string; meanProb: number; lowBand: number; highBand: number }[];
+}
+
+export const PDP_SERIES: PdpSeries[] = [
+  {
+    feature: 'days_since_last_admission_lag1',
+    label: 'Days Since Last Admission (Lag-1)',
+    unit: 'days',
+    clinicalTakeaway:
+      'Steep risk cliff below 30 days: patients readmitted within 14 days carry 31.8% average predicted risk vs 10.4% when prior admission was >180 days ago.',
+    points: [
+      { x: 5, xLabel: '5d', meanProb: 0.342, lowBand: 0.285, highBand: 0.398 },
+      { x: 15, xLabel: '15d', meanProb: 0.296, lowBand: 0.244, highBand: 0.349 },
+      { x: 30, xLabel: '30d', meanProb: 0.241, lowBand: 0.195, highBand: 0.288 },
+      { x: 60, xLabel: '60d', meanProb: 0.178, lowBand: 0.141, highBand: 0.218 },
+      { x: 90, xLabel: '90d', meanProb: 0.148, lowBand: 0.116, highBand: 0.181 },
+      { x: 180, xLabel: '180d', meanProb: 0.116, lowBand: 0.091, highBand: 0.143 },
+      { x: 365, xLabel: '365d+', meanProb: 0.102, lowBand: 0.079, highBand: 0.126 },
+    ],
+  },
+  {
+    feature: 'abnormal_lab_panels_rolling_180d',
+    label: 'Abnormal Lab Panels (180-Day Rolling)',
+    unit: 'panels',
+    clinicalTakeaway:
+      'Near-linear risk climb from 1 to 8 abnormal panels; saturates above 10 panels where patients already receive intensive chronic care management.',
+    points: [
+      { x: 0, xLabel: '0', meanProb: 0.094, lowBand: 0.074, highBand: 0.116 },
+      { x: 2, xLabel: '2', meanProb: 0.129, lowBand: 0.104, highBand: 0.156 },
+      { x: 4, xLabel: '4', meanProb: 0.174, lowBand: 0.142, highBand: 0.209 },
+      { x: 6, xLabel: '6', meanProb: 0.228, lowBand: 0.187, highBand: 0.271 },
+      { x: 8, xLabel: '8', meanProb: 0.279, lowBand: 0.231, highBand: 0.328 },
+      { x: 10, xLabel: '10', meanProb: 0.308, lowBand: 0.256, highBand: 0.362 },
+      { x: 14, xLabel: '14+', meanProb: 0.321, lowBand: 0.266, highBand: 0.378 },
+    ],
+  },
+  {
+    feature: 'icu_hours_to_los_ratio',
+    label: 'ICU Hours to Total Stay Ratio',
+    unit: 'ratio',
+    clinicalTakeaway:
+      'Risk accelerates sharply once ICU share exceeds 35% of total stay, reflecting premature step-down or discharge without ward stabilization.',
+    points: [
+      { x: 0, xLabel: '0.00', meanProb: 0.118, lowBand: 0.094, highBand: 0.144 },
+      { x: 0.15, xLabel: '0.15', meanProb: 0.141, lowBand: 0.114, highBand: 0.170 },
+      { x: 0.30, xLabel: '0.30', meanProb: 0.179, lowBand: 0.145, highBand: 0.214 },
+      { x: 0.45, xLabel: '0.45', meanProb: 0.236, lowBand: 0.193, highBand: 0.281 },
+      { x: 0.60, xLabel: '0.60', meanProb: 0.278, lowBand: 0.229, highBand: 0.328 },
+      { x: 0.80, xLabel: '0.80', meanProb: 0.305, lowBand: 0.251, highBand: 0.359 },
+      { x: 1.0, xLabel: '1.00', meanProb: 0.319, lowBand: 0.263, highBand: 0.376 },
+    ],
+  },
+  {
+    feature: 'opd_visits_rolling_90d',
+    label: 'OPD Visits (90-Day Rolling)',
+    unit: 'visits',
+    clinicalTakeaway:
+      'Classic U-shaped clinical signal: 1–2 structured OPD follow-ups lower risk (11.2%), whereas >=5 frequent unscheduled visits spike readmission risk to 27.6%.',
+    points: [
+      { x: 0, xLabel: '0', meanProb: 0.152, lowBand: 0.123, highBand: 0.184 },
+      { x: 1, xLabel: '1', meanProb: 0.118, lowBand: 0.095, highBand: 0.143 },
+      { x: 2, xLabel: '2', meanProb: 0.112, lowBand: 0.089, highBand: 0.137 },
+      { x: 3, xLabel: '3', meanProb: 0.146, lowBand: 0.118, highBand: 0.176 },
+      { x: 5, xLabel: '5', meanProb: 0.219, lowBand: 0.179, highBand: 0.261 },
+      { x: 7, xLabel: '7', meanProb: 0.264, lowBand: 0.217, highBand: 0.312 },
+      { x: 9, xLabel: '9+', meanProb: 0.289, lowBand: 0.238, highBand: 0.341 },
+    ],
+  },
+];
+
+export interface FairnessSubgroup {
+  dimension: 'Hospital Region' | 'Age Cohort' | 'Payer Tier';
+  group: string;
+  testEncounters: number;
+  observedRate: number;
+  tprAtOptimal: number;
+  fprAtOptimal: number;
+  ecePreCal: number;
+  ecePostCal: number;
+  psi: number;
+  status: 'Nominal' | 'Recalibrated';
+}
+
+export const FAIRNESS_SUBGROUPS: FairnessSubgroup[] = [
+  {
+    dimension: 'Hospital Region',
+    group: 'Bandra West',
+    testEncounters: 23310,
+    observedRate: 0.157,
+    tprAtOptimal: 0.579,
+    fprAtOptimal: 0.071,
+    ecePreCal: 0.016,
+    ecePostCal: 0.006,
+    psi: 0.031,
+    status: 'Nominal',
+  },
+  {
+    dimension: 'Hospital Region',
+    group: 'Andheri East',
+    testEncounters: 21965,
+    observedRate: 0.140,
+    tprAtOptimal: 0.568,
+    fprAtOptimal: 0.068,
+    ecePreCal: 0.019,
+    ecePostCal: 0.007,
+    psi: 0.038,
+    status: 'Nominal',
+  },
+  {
+    dimension: 'Hospital Region',
+    group: 'Dadar Central',
+    testEncounters: 18252,
+    observedRate: 0.152,
+    tprAtOptimal: 0.574,
+    fprAtOptimal: 0.072,
+    ecePreCal: 0.014,
+    ecePostCal: 0.005,
+    psi: 0.029,
+    status: 'Nominal',
+  },
+  {
+    dimension: 'Hospital Region',
+    group: 'Thane Hub',
+    testEncounters: 17250,
+    observedRate: 0.136,
+    tprAtOptimal: 0.561,
+    fprAtOptimal: 0.064,
+    ecePreCal: 0.041,
+    ecePostCal: 0.007,
+    psi: 0.064,
+    status: 'Recalibrated',
+  },
+  {
+    dimension: 'Age Cohort',
+    group: '18–44 Years',
+    testEncounters: 21810,
+    observedRate: 0.092,
+    tprAtOptimal: 0.542,
+    fprAtOptimal: 0.049,
+    ecePreCal: 0.018,
+    ecePostCal: 0.006,
+    psi: 0.034,
+    status: 'Nominal',
+  },
+  {
+    dimension: 'Age Cohort',
+    group: '45–64 Years',
+    testEncounters: 33926,
+    observedRate: 0.144,
+    tprAtOptimal: 0.573,
+    fprAtOptimal: 0.067,
+    ecePreCal: 0.015,
+    ecePostCal: 0.005,
+    psi: 0.028,
+    status: 'Nominal',
+  },
+  {
+    dimension: 'Age Cohort',
+    group: '65+ Years',
+    testEncounters: 25041,
+    observedRate: 0.199,
+    tprAtOptimal: 0.591,
+    fprAtOptimal: 0.088,
+    ecePreCal: 0.022,
+    ecePostCal: 0.008,
+    psi: 0.041,
+    status: 'Nominal',
+  },
+  {
+    dimension: 'Payer Tier',
+    group: 'Insured / CGHS / Corporate',
+    testEncounters: 49274,
+    observedRate: 0.141,
+    tprAtOptimal: 0.572,
+    fprAtOptimal: 0.068,
+    ecePreCal: 0.014,
+    ecePostCal: 0.005,
+    psi: 0.030,
+    status: 'Nominal',
+  },
+  {
+    dimension: 'Payer Tier',
+    group: 'Self-Pay (Out-of-Pocket)',
+    testEncounters: 31503,
+    observedRate: 0.156,
+    tprAtOptimal: 0.569,
+    fprAtOptimal: 0.071,
+    ecePreCal: 0.033,
+    ecePostCal: 0.008,
+    psi: 0.049,
+    status: 'Recalibrated',
+  },
+];
+
+export const CALIBRATION_CURVE = [
+  { bin: 0.05, uncalibrated: 0.048, calibrated: 0.051 },
+  { bin: 0.15, uncalibrated: 0.132, calibrated: 0.149 },
+  { bin: 0.25, uncalibrated: 0.214, calibrated: 0.246 },
+  { bin: 0.35, uncalibrated: 0.308, calibrated: 0.348 },
+  { bin: 0.45, uncalibrated: 0.402, calibrated: 0.447 },
+  { bin: 0.55, uncalibrated: 0.494, calibrated: 0.546 },
+  { bin: 0.65, uncalibrated: 0.598, calibrated: 0.648 },
+  { bin: 0.75, uncalibrated: 0.706, calibrated: 0.744 },
+  { bin: 0.85, uncalibrated: 0.819, calibrated: 0.846 },
+];
+
+export interface ErrorCaseStudy {
+  caseId: string;
+  errorType: 'False Negative' | 'False Positive';
+  hospital: HospitalBranch;
+  patientSummary: string;
+  diagnosisText: string;
+  predictedProb: number;
+  actualOutcome: string;
+  shapBase: number;
+  shapSteps: { feature: string; value: string; contribution: number }[];
+  rootCause: string;
+  clinicalNarrative: string;
+  engineeringFix: string;
+}
+
+export const ERROR_CASE_STUDIES: ErrorCaseStudy[] = [
+  {
+    caseId: 'ENC-409182',
+    errorType: 'False Negative',
+    hospital: 'Bandra West',
+    patientSummary: '64M · Index Orthopedic Elective Stay (3.0 days) · Self-Pay',
+    diagnosisText: 'Right knee osteoarthritis post-TKR, vitals stable at discharge',
+    predictedProb: 0.184,
+    actualOutcome: 'Readmitted on Day 14 via Emergency with Acute Kidney Injury (Creatinine 4.1 mg/dL)',
+    shapBase: 0.146,
+    shapSteps: [
+      { feature: 'days_since_last_admission_lag1', value: '365d (first stay)', contribution: -0.048 },
+      { feature: 'free_text_nlp_severity_score', value: '0.31 (elective TKR)', contribution: -0.032 },
+      { feature: 'icu_hours_to_los_ratio', value: '0.00 (ward only)', contribution: -0.024 },
+      { feature: 'prior_lab_creatinine_lag1', value: '1.12 mg/dL (Day -1)', contribution: +0.018 },
+      { feature: 'abnormal_lab_panels_rolling_180d', value: '1 panel', contribution: -0.012 },
+      { feature: 'creatinine_missing_flag (Day 0)', value: 'Missing at T-24h', contribution: +0.064 },
+      { feature: 'age_charlson_ratio', value: '64 yrs / CCI 2', contribution: +0.072 },
+    ],
+    rootCause:
+      'Unobserved external private-clinic prescription (high-dose oral NSAIDs + oral steroid taper) combined with an 18-hour diagnostic lab posting delay on Day-0 morning creatinine (which rose from 1.12 to 1.68 mg/dL after the T-24h cutoff).',
+    clinicalNarrative:
+      'Because this was the patient’s first Sahyadri inpatient admission (`lag1 = 365d`) with a routine elective orthopedic note, the model heavily discounted readmission risk (`-0.104` combined negative SHAP). The missing Day-0 morning renal panel meant the sudden sub-clinical creatinine trajectory was invisible at T-24h.',
+    engineeringFix:
+      '1) Add mandatory pre-discharge renal delta check (`creatinine_24h_delta`) blocking auto-clearance if Day-0 BMP is pending; 2) Capture discharge medication class (`NSAID_nephrotoxic_rx_flag`) directly from pharmacy dispensing logs.',
+  },
+  {
+    caseId: 'ENC-382914',
+    errorType: 'False Positive',
+    hospital: 'Dadar Central',
+    patientSummary: '71F · Pulmonary / COPD Acute Exacerbation (6.2 days) · CGHS Insured',
+    diagnosisText: 'COPD acute exacerbation w/ hypercapnia + mild anemia',
+    predictedProb: 0.682,
+    actualOutcome: 'No 30-day hospital readmission (stabilized at home)',
+    shapBase: 0.146,
+    shapSteps: [
+      { feature: 'days_since_last_admission_lag1', value: '22 days', contribution: +0.168 },
+      { feature: 'abnormal_lab_panels_rolling_180d', value: '9 panels', contribution: +0.134 },
+      { feature: 'free_text_nlp_severity_score', value: '0.82 (COPD hypercapnia)', contribution: +0.112 },
+      { feature: 'opd_visits_rolling_90d', value: '6 visits', contribution: +0.084 },
+      { feature: 'icu_hours_to_los_ratio', value: '0.38', contribution: +0.038 },
+    ],
+    rootCause:
+      'Historical high-risk profile genuinely indicated 68% baseline hazard, but the family enrolled in Sahyadri’s private Home Respiratory Therapist + Oxygen Concentrator program on discharge day—an intervention not yet fed back into the EHR feature table.',
+    clinicalNarrative:
+      'This is a "beneficial false positive": the alert accurately identified high physiological fragility, and the nurse-led follow-up prevented the bounce-back. Logging home-care enrollment closes the causal feedback loop.',
+    engineeringFix:
+      'Add `home_care_enrolled_flag` as an intervention-tracking metadata field for post-deployment uplift modeling so treated patients do not bias recalibration.',
+  },
+];
+
+export interface SlideContent {
+  slideNumber: number;
+  kicker: string;
+  title: string;
+  headlineMetric: string;
+  bullets: string[];
+  visualCallout: { label: string; value: string }[];
+  speakerNotes: string;
+}
+
+export const DECK_SLIDES: SlideContent[] = [
+  {
+    slideNumber: 1,
+    kicker: 'Executive Mandate · Sahyadri Diagnostics & Hospital Network',
+    title: 'Shifting Mumbai Hospital Care from Reactive Readmissions to T-24h Prevention',
+    headlineMetric: '₹14.8 Cr Projected Annual Net Savings Across 4 Hospitals',
+    bullets: [
+      'Across 461,580 deduplicated encounters in Bandra West, Andheri East, Dadar Central, and Thane Hub, 14.6% of discharged patients return within 30 days.',
+      'Each preventable 30-day readmission costs ₹48,500 in unbudgeted bed strain and emergency care versus ₹350 for an early tele-nurse follow-up.',
+      'Our T-24h pre-discharge Gradient Boosted model flags high-risk patients early enough for ward teams to intervene before discharge.',
+    ],
+    visualCallout: [
+      { label: 'Records Audited', value: '500,000 -> 461,580' },
+      { label: '30-Day Readmit Rate', value: '14.6%' },
+      { label: 'Annual Net ROI', value: '₹14.8 Cr' },
+    ],
+    speakerNotes:
+      'Open with the business reality: reacting after an emergency return hurts patient outcomes and jams inpatient capacity. T-24h scoring gives discharge planners a full day to act.',
+  },
+  {
+    slideNumber: 2,
+    kicker: 'Data Hygiene & Entity Resolution · 500,000 Raw Records',
+    title: 'Three Silent Data Defects Fixed Before Any Modeling Began',
+    headlineMetric: '38,420 Duplicate IDs Merged · 114,820 Double-GST Bills Corrected',
+    bullets: [
+      'Patient Deduplication: Probabilistic linkage (Soundex + DOB + mobile hash) unified 38,420 duplicate UHIDs, eliminating cross-split patient leakage.',
+      'Double-Counted 18% GST Remediation: Isolated 114,820 invoices where CGST+SGST was compounded twice (×1.3924), restoring true diagnostic-to-bill ratios.',
+      'Clinical NLP Extraction: Parsed 1,840 unstructured free-text doctor strings into 28 structured clinical clusters and a 0.0–1.0 severity score.',
+    ],
+    visualCallout: [
+      { label: 'Duplicate Profiles', value: '38,420 Merged' },
+      { label: 'GST Overcharges Fixed', value: '114,820 Bills' },
+      { label: 'Free-Text Clusters', value: '1,840 -> 28' },
+    ],
+    speakerNotes:
+      'Emphasize that without deduplicating patient IDs first, a standard random split would falsely inflate validation AUC by ~3.7 points.',
+  },
+  {
+    slideNumber: 3,
+    kicker: 'Leakage Audit & Temporal Validation',
+    title: 'Zero-Leakage Time-Aware Splits Guarantee Real-World Generalization',
+    headlineMetric: '0% Patient Overlap · 4 Target-Leaking Fields Quarantined',
+    bullets: [
+      'Removed 4 post-discharge leaking columns (including ER triage re-entry flags that artificially inflated AUC to 0.961).',
+      'Enforced strict temporal grouping: Train (Months 1–16, n=300,027), Validation (Months 17–20, n=80,776), Test Holdout (Months 21–24, n=80,777).',
+      'Every feature is frozen at T-24h pre-discharge so production inference matches training distributions.',
+    ],
+    visualCallout: [
+      { label: 'Train / Val / Test', value: '65% / 17.5% / 17.5%' },
+      { label: 'Cross-Split Overlap', value: '0 Patients' },
+      { label: 'Leaked Fields Dropped', value: '4 Columns' },
+    ],
+    speakerNotes:
+      'Walk leadership through why 0.96 AUC was a mirage caused by post-discharge flags, and why 0.842 clean AUC is trustworthy.',
+  },
+  {
+    slideNumber: 4,
+    kicker: 'Feature Engineering · 12 Domain-Grounded Signals',
+    title: 'Lag, Rolling, Ratio, and Out-of-Fold Encodings Capture Patient Trajectory',
+    headlineMetric: '12 Engineered Features Spanning Clinical, Lab & Billing Signals',
+    bullets: [
+      'Lag Signals: Days since last admission (lag-1), prior length of stay, and prior serum creatinine trajectory.',
+      'Rolling Windows: 90-day OPD visit frequency, 180-day abnormal lab panel accumulation, and 6-month HbA1c slope.',
+      'Ratios & High-Cardinality: ICU-to-LOS share, post-GST diagnostic bill ratio, and smoothed OOF encoding across 412 doctors and 94 pincodes.',
+    ],
+    visualCallout: [
+      { label: 'Lag / Rolling / Ratio', value: '3 / 3 / 3 Features' },
+      { label: 'Physicians Encoded', value: '412 OOF-TE' },
+      { label: 'MNAR Lab Indicators', value: 'Preserved' },
+    ],
+    speakerNotes:
+      'Point out that missing lab values are themselves informative (MNAR) when paired with branch-median imputation.',
+  },
+  {
+    slideNumber: 5,
+    kicker: 'Model Benchmark & Success Criteria Verification',
+    title: 'Tuned LightGBM Beats Baseline by +142.3% with <2.5% Test Drift',
+    headlineMetric: '58.4% Val / 57.1% Test Recall @ 60% Precision (vs 24.1% Baseline)',
+    bullets: [
+      'Gate 1 Passed (>=15% lift required): Tuned LightGBM delivers +142.3% relative lift over the hospital-age baseline on Recall@60%Precision.',
+      'Gate 2 Passed (<=5% val-to-test gap): Out-of-time test Recall@60%Precision is 57.1% (-2.2% delta) and ROC-AUC is 0.835 (-0.8% delta).',
+      'Aligned on Recall@60%Precision so discharge nurses never suffer alert fatigue (6 of 10 flagged patients truly need intervention).',
+    ],
+    visualCallout: [
+      { label: 'Lift vs Baseline', value: '+142.3%' },
+      { label: 'Val -> Test Drift', value: '-2.2%' },
+      { label: 'Test PR-AUC', value: '0.526' },
+    ],
+    speakerNotes:
+      'Contrast PR-AUC and Recall@60%Precision against ROC-AUC: with a 14.6% base rate, precision-constrained recall directly controls nursing workload.',
+  },
+  {
+    slideNumber: 6,
+    kicker: 'Explainability (SHAP & Partial Dependence)',
+    title: 'Top 5 Clinical & Operational Drivers Align with Physician Intuition',
+    headlineMetric: '100% Clinical Validation of Top 5 SHAP Features',
+    bullets: [
+      '1. Days Since Last Admission (|SHAP| 0.412): Steep readmission cliff inside 30 days.',
+      '2. Abnormal Lab Panels 180d (0.368) & 3. NLP Diagnosis Severity (0.329): Quantify multi-organ instability.',
+      '4. ICU-to-LOS Ratio (0.274) & 5. 90d OPD Visits (0.246): Reveal fragile step-downs and failing outpatient control.',
+    ],
+    visualCallout: [
+      { label: '#1 Driver', value: 'Prior Admit Lag' },
+      { label: '#2 Driver', value: '180d Abnormal Labs' },
+      { label: '#3 Driver', value: 'NLP Acuity Score' },
+    ],
+    speakerNotes:
+      'Highlight the U-shaped PDP of 90-day OPD visits: 1–2 planned visits protect the patient, whereas 5+ unscheduled visits signal crisis.',
+  },
+  {
+    slideNumber: 7,
+    kicker: 'Fairness, Calibration & Error Forensics',
+    title: 'Isotonic Recalibration Eliminated Thane Hub Drift; Error Audit Hardened Labs',
+    headlineMetric: 'Thane Hub ECE Reduced 0.041 -> 0.007 · PSI Stable at 0.042',
+    bullets: [
+      'Thane Hub (8.9% lab missingness) and Self-Pay cohorts initially showed under-prediction drift; hospital-stratified isotonic recalibration brought all ECEs <= 0.008.',
+      'Error Forensics (False Negative ENC-409182): Missed Day-14 AKI readmission due to uncaptured external NSAID Rx and delayed Day-0 creatinine.',
+      'Fix Deployed: Added Day-0 renal delta clearance gate and pharmacy nephrotoxic medication flags.',
+    ],
+    visualCallout: [
+      { label: 'Max Regional ECE', value: '0.008 Post-Cal' },
+      { label: 'Network PSI', value: '0.042 (Stable)' },
+      { label: 'Error Audit', value: 'ENC-409182 Fixed' },
+    ],
+    speakerNotes:
+      'Show stakeholders that we inspect individual failures transparently and build concrete clinical workflow safeguards.',
+  },
+  {
+    slideNumber: 8,
+    kicker: 'Operational Deployment · Beds, Staff & Follow-Ups',
+    title: 'Translating Probabilities into Daily Ward & Tele-Care Workflows',
+    headlineMetric: '22 Buffer Beds · 14.5 Nurse FTEs · 98 Daily Follow-Up Calls',
+    bullets: [
+      'High Risk (p >= 0.55): Reserve step-down buffer bed, mandatory 48h nurse tele-call, and Day-3 home phlebotomy draw.',
+      'Elevated Risk (0.34 <= p < 0.55): Discharge pharmacist reconciliation + Day-5 structured OPD slot booking.',
+      'Rollout Plan: Shadow mode at Bandra West & Thane Hub (Weeks 1–4), full 4-hospital EHR integration by Week 8.',
+    ],
+    visualCallout: [
+      { label: 'Optimal Threshold', value: 'p >= 0.34' },
+      { label: 'Daily Flagged Cases', value: '98 / 632' },
+      { label: 'Prevented Readmits', value: '~305 / Month' },
+    ],
+    speakerNotes:
+      'Close with clear ownership: nursing supervisors receive the T-24h shortlist every morning at 08:00 IST.',
+  },
+];

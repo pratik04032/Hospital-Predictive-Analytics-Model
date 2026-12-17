@@ -1,0 +1,6 @@
+{
+  "name": "Sahyadri ReadmitIQ",
+  "description": "Hospital predictive analytics platform for 30-day patient readmission prediction, SHAP explainability, operational bed planning, and regional fairness across four Mumbai hospitals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
