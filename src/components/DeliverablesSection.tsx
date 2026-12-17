@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, FileCode2, FileText, Layers, Presentation } from 'lucide-react';
 import { DECK_SLIDES } from '../data/analyticsData';
+import type { HospitalBranch } from '../lib/firebase';
 import {
   downloadTextFile,
   generateDeckHtml,
@@ -8,8 +9,17 @@ import {
   generateModelArtifact,
   generateModelCardMarkdown,
 } from '../lib/deliverables';
+import { ExecutivePdfReportBuilder } from './ExecutivePdfReportBuilder';
 
-export function DeliverablesSection() {
+interface DeliverablesSectionProps {
+  selectedBranch?: 'All Hospitals' | HospitalBranch;
+  userEmail?: string | null;
+}
+
+export function DeliverablesSection({
+  selectedBranch = 'All Hospitals',
+  userEmail,
+}: DeliverablesSectionProps) {
   const [slideIndex, setSlideIndex] = useState(0);
   const [showModelCard, setShowModelCard] = useState(false);
 
@@ -34,15 +44,20 @@ export function DeliverablesSection() {
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-2">
           <span>Project Deliverables</span>
           <span aria-hidden="true">·</span>
-          <span>Notebook, Trained Model, Model Card &amp; Findings Deck</span>
+          <span>Executive PDF Report, Notebook, Trained Model &amp; Findings Deck</span>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Reproducible Artifacts &amp; 8-Slide Executive Findings Deck
+          Executive Clinical Summary PDF &amp; Reproducible Artifacts
         </h1>
         <p className="mt-1.5 text-sm text-slate-600 max-w-3xl">
-          Download the runnable Python notebook, serialized LightGBM + Isotonic calibration artifact, clinical governance Model Card, and 8-slide leadership presentation.
+          Compile a boardroom PDF brief with model validation metrics, 7-day bed forecasts, and SHAP analyses, or download the runnable notebook, serialized LightGBM model, Model Card, and 8-slide deck.
         </p>
       </section>
+
+      <ExecutivePdfReportBuilder
+        defaultBranch={selectedBranch}
+        defaultPreparedBy={userEmail}
+      />
 
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between">

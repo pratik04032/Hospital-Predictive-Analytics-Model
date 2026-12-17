@@ -258,7 +258,12 @@ export default function App() {
             />
           )}
 
-          {activeView === 'deliverables' && <DeliverablesSection />}
+          {activeView === 'deliverables' && (
+            <DeliverablesSection
+              selectedBranch={selectedBranch}
+              userEmail={user?.email ?? null}
+            />
+          )}
         </main>
 
         <footer className="border-t border-slate-200 bg-white">
