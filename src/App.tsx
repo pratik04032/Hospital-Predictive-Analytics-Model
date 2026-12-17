@@ -10,6 +10,7 @@ import {
   logOut,
   signInWithGoogle,
   type AlertPreference,
+  type HospitalBranch,
   type SavedAuditNote,
   type SavedCapacityPlan,
   type SavedRiskAssessment,
@@ -50,6 +51,9 @@ export default function App() {
   const [capacityPlans, setCapacityPlans] = useState<SavedCapacityPlan[]>([]);
   const [auditNotes, setAuditNotes] = useState<SavedAuditNote[]>([]);
   const [alertPreference, setAlertPreference] = useState<AlertPreference>(DEFAULT_ALERT_PREFERENCE);
+  const [selectedBranch, setSelectedBranch] = useState<'All Hospitals' | HospitalBranch>(
+    'All Hospitals',
+  );
 
   const loadAssessments = useCallback(async (uid: string) => {
     const rows = await listRiskAssessments(uid);
@@ -213,6 +217,9 @@ export default function App() {
                 if (user) await loadAssessments(user.uid);
               }}
               onRequireSignIn={handleAuthAction}
+              selectedBranch={selectedBranch}
+              onSelectBranch={setSelectedBranch}
+              onOpenOperations={() => setActiveView('operations')}
             />
           )}
 
@@ -237,6 +244,8 @@ export default function App() {
                 if (user) await loadCapacityPlans(user.uid);
               }}
               onRequireSignIn={handleAuthAction}
+              selectedBranch={selectedBranch}
+              onSelectBranch={setSelectedBranch}
             />
           )}
 

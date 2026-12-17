@@ -94,6 +94,7 @@ const BRANCHES: HospitalBranch[] = ['Bandra West', 'Andheri East', 'Dadar Centra
 interface BedsideVitalsCalculatorProps {
   user: User | null;
   alertPreference?: AlertPreference;
+  selectedBranch?: 'All Hospitals' | HospitalBranch;
   onSaved: () => Promise<void>;
   onRequireSignIn: () => void;
 }
@@ -101,6 +102,7 @@ interface BedsideVitalsCalculatorProps {
 export function BedsideVitalsCalculator({
   user,
   alertPreference,
+  selectedBranch,
   onSaved,
   onRequireSignIn,
 }: BedsideVitalsCalculatorProps) {
@@ -111,6 +113,16 @@ export function BedsideVitalsCalculator({
   const [isVisible, setIsVisible] = useState(false);
   const [recalcTick, setRecalcTick] = useState(0);
   const sectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (selectedBranch && selectedBranch !== 'All Hospitals') {
+      setInputs((prev) =>
+        prev.hospitalBranch === selectedBranch
+          ? prev
+          : { ...prev, hospitalBranch: selectedBranch },
+      );
+    }
+  }, [selectedBranch]);
 
   const result = useMemo(() => computeVitalsLabsReadmissionRisk(inputs), [inputs]);
   const [animatedProb, setAnimatedProb] = useState<number>(result.probability);

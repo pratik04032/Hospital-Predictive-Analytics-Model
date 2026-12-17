@@ -14,6 +14,8 @@ import { CalibrationReliabilityChart } from './ChartsSvg';
 interface OperationsFairnessProps {
   user: User | null;
   capacityPlans: SavedCapacityPlan[];
+  selectedBranch?: 'All Hospitals' | HospitalBranch;
+  onSelectBranch?: (branch: 'All Hospitals' | HospitalBranch) => void;
   onCapacityPlansChanged: () => Promise<void>;
   onRequireSignIn: () => void;
 }
@@ -21,10 +23,17 @@ interface OperationsFairnessProps {
 export function OperationsFairnessSection({
   user,
   capacityPlans,
+  selectedBranch: controlledBranch,
+  onSelectBranch,
   onCapacityPlansChanged,
   onRequireSignIn,
 }: OperationsFairnessProps) {
-  const [branch, setBranch] = useState<'All Hospitals' | HospitalBranch>('All Hospitals');
+  const [localBranch, setLocalBranch] = useState<'All Hospitals' | HospitalBranch>('All Hospitals');
+  const branch = controlledBranch ?? localBranch;
+  const setBranch = (next: 'All Hospitals' | HospitalBranch) => {
+    if (onSelectBranch) onSelectBranch(next);
+    else setLocalBranch(next);
+  };
   const [threshold, setThreshold] = useState<number>(0.34);
   const [planName, setPlanName] = useState<string>('Q1 Discharge Buffer & Tele-Care Plan');
   const [fairnessFilter, setFairnessFilter] = useState<

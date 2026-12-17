@@ -124,15 +124,25 @@ function ScatterTooltip({ active, payload }: ScatterTooltipProps) {
 
 interface LosRiskScatterPlotProps {
   tierFilter?: CohortTierFilter;
+  hospitalFilter?: HospitalFilter;
+  onHospitalFilterChange?: (branch: HospitalFilter) => void;
   alertPreference?: AlertPreference;
 }
 
 export function LosRiskScatterPlot({
   tierFilter = 'All',
+  hospitalFilter: controlledHospital,
+  onHospitalFilterChange,
   alertPreference,
 }: LosRiskScatterPlotProps) {
-  const [hospitalFilter, setHospitalFilter] = useState<HospitalFilter>('All Hospitals');
+  const [localHospital, setLocalHospital] = useState<HospitalFilter>('All Hospitals');
   const [losBracket, setLosBracket] = useState<LosBracket>('All');
+
+  const hospitalFilter = controlledHospital ?? localHospital;
+  const setHospitalFilter = (next: HospitalFilter) => {
+    if (onHospitalFilterChange) onHospitalFilterChange(next);
+    else setLocalHospital(next);
+  };
 
   const hospitalScopedPoints = useMemo(() => {
     return LOS_READMISSION_SCATTER.filter((p) => {

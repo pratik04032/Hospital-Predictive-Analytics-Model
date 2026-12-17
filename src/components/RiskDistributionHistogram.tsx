@@ -109,15 +109,25 @@ function HistogramTooltip({
 interface RiskDistributionHistogramProps {
   tierFilter?: CohortTierFilter;
   onTierFilterChange?: (tier: CohortTierFilter) => void;
+  hospitalFilter?: HospitalFilter;
+  onHospitalFilterChange?: (branch: HospitalFilter) => void;
 }
 
 export function RiskDistributionHistogram({
   tierFilter: controlledTier,
   onTierFilterChange,
+  hospitalFilter: controlledHospital,
+  onHospitalFilterChange,
 }: RiskDistributionHistogramProps = {}) {
-  const [hospitalFilter, setHospitalFilter] = useState<HospitalFilter>('All Hospitals');
+  const [localHospital, setLocalHospital] = useState<HospitalFilter>('All Hospitals');
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('stacked');
   const [localTier, setLocalTier] = useState<CohortTierFilter>('All');
+
+  const hospitalFilter = controlledHospital ?? localHospital;
+  const setHospitalFilter = (next: HospitalFilter) => {
+    if (onHospitalFilterChange) onHospitalFilterChange(next);
+    else setLocalHospital(next);
+  };
 
   const activeTier = controlledTier ?? localTier;
   const setActiveTier = (next: CohortTierFilter) => {
