@@ -31,6 +31,7 @@ import {
 } from '../lib/aiClient';
 import type { HospitalBranch } from '../lib/firebase';
 import { DoctorWorkloadHeatmap } from './DoctorWorkloadHeatmap';
+import { FinancialImpactCalculator } from './FinancialImpactCalculator';
 
 interface CostWorkloadSectionProps {
   selectedBranch: 'All Hospitals' | HospitalBranch;
@@ -651,6 +652,12 @@ export function CostWorkloadSection({
           </div>
         </div>
       </section>
+
+      {/* Interactive Financial Cost Impact Calculator (Readmission Penalty + GST Adjustment) */}
+      <FinancialImpactCalculator
+        selectedBranch={selectedBranch}
+        onSelectBranch={onSelectBranch}
+      />
 
       {/* Interactive Patient-to-Clinician Workload Heatmap Matrix across 4 Hospitals */}
       <DoctorWorkloadHeatmap

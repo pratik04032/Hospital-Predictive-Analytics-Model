@@ -11,6 +11,7 @@ import {
   type HospitalBranch,
 } from '../lib/firebase';
 import { ShapWaterfallChart } from './ChartsSvg';
+import { RiskScoreCircularGauge } from './RiskScoreCircularGauge';
 
 const DEFAULT_VITALS: VitalsLabsInput = {
   hospitalBranch: 'Bandra West',
@@ -204,20 +205,6 @@ export function BedsideVitalsCalculator({
       : status === 'Elevated'
         ? 'text-amber-700 font-medium'
         : 'text-teal-800';
-
-  const tierTextClass =
-    result.riskTier === 'High'
-      ? 'text-red-700'
-      : result.riskTier === 'Elevated'
-        ? 'text-amber-700'
-        : 'text-teal-800';
-
-  const tierBarClass =
-    result.riskTier === 'High'
-      ? 'bg-red-600'
-      : result.riskTier === 'Elevated'
-        ? 'bg-amber-600'
-        : 'bg-teal-700';
 
   const tierGlowSurfaceClass =
     result.riskTier === 'High'
@@ -571,44 +558,49 @@ export function BedsideVitalsCalculator({
             <div
               className={`rounded-lg p-4 transition-colors duration-300 ${tierGlowSurfaceClass}`}
             >
-              <div className="flex items-baseline justify-between gap-4">
-                <div>
-                  <div className="text-xs text-slate-500">
-                    Computed 30-Day Readmission Risk · {inputs.hospitalBranch}
-                  </div>
-                  <div
-                    key={recalcTick}
-                    className="flex items-baseline gap-3 mt-1 animate-risk-recalc origin-left"
-                  >
-                    <span className={`text-3xl font-semibold font-mono tabular-nums ${tierTextClass}`}>
-                      {(animatedProb * 100).toFixed(1)}%
-                    </span>
-                    <span className={`text-sm font-semibold ${tierTextClass}`}>
-                      {result.riskTier === 'Elevated' ? 'Moderate' : result.riskTier} Risk
-                    </span>
-                  </div>
-                </div>
-
-                <div className="text-right text-xs text-slate-500">
-                  <div>Abnormal Markers</div>
-                  <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 mt-0.5">
-                    {result.abnormalCount} / 10
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-4">
-                <div className="relative h-2.5 bg-white/80 border border-slate-200/70 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-300 ease-out ${tierBarClass}`}
-                    style={{ width: `${Math.min(100, animatedProb * 100)}%` }}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center justify-center">
+                  <RiskScoreCircularGauge
+                    animatedProb={animatedProb}
+                    targetProb={result.probability}
+                    riskTier={result.riskTier}
+                    alertThreshold={alertPreference?.highRiskThreshold ?? 0.55}
+                    recalcTick={recalcTick}
                   />
                 </div>
-                <div className="flex justify-between text-[11px] text-slate-500 font-mono tabular-nums mt-1.5">
-                  <span>0%</span>
-                  <span className="text-amber-700">34% Follow-Up</span>
-                  <span className="text-red-700">55% Bed Reserve</span>
-                  <span>100%</span>
+
+                <div className="flex-1 space-y-3">
+                  <div>
+                    <div className="text-xs text-slate-500">
+                      Computed 30-Day Readmission Risk
+                    </div>
+                    <div className="text-sm font-semibold text-slate-900 mt-0.5">
+                      {inputs.hospitalBranch}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/70 text-xs">
+                    <div>
+                      <div className="text-slate-500">Abnormal Markers</div>
+                      <div className="font-mono tabular-nums font-semibold text-slate-900 mt-0.5">
+                        {result.abnormalCount} / 10
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">NEWS2 Proxy</div>
+                      <div className="font-mono tabular-nums font-semibold text-slate-900 mt-0.5">
+                        {result.news2ProxyScore} pts
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-200/70 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-slate-600">
+                    <span className="text-amber-700 font-medium">34% Follow-Up</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-red-700 font-medium">
+                      {Math.round((alertPreference?.highRiskThreshold ?? 0.55) * 100)}% Alert / Bed Cap
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
