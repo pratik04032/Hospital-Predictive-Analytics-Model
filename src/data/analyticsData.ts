@@ -872,7 +872,11 @@ export const RISK_SCORE_DISTRIBUTION: RiskHistogramBin[] = [
 ];
 
 export interface PatientCohortRecord {
+  patientId: string;
   encounterId: string;
+  admissionDate: string;
+  losDays: number;
+  wardUnit: string;
   patientAlias: string;
   hospitalBranch: HospitalBranch;
   age: number;
@@ -893,7 +897,11 @@ export interface PatientCohortRecord {
 
 export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
   {
+    patientId: 'UHID-25-10412',
     encounterId: 'MUM-88412',
+    admissionDate: '2025-12-08',
+    losDays: 7.4,
+    wardUnit: 'Cardiac ICU / Step-Down',
     patientAlias: 'R. Deshmukh (68M)',
     hospitalBranch: 'Bandra West',
     age: 68,
@@ -912,7 +920,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 134000,
   },
   {
+    patientId: 'UHID-25-10187',
     encounterId: 'MUM-88419',
+    admissionDate: '2025-12-10',
+    losDays: 5.8,
+    wardUnit: 'Pulmonology HDU',
     patientAlias: 'S. Kulkarni (74F)',
     hospitalBranch: 'Dadar Central',
     age: 74,
@@ -931,7 +943,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 98500,
   },
   {
+    patientId: 'UHID-25-10894',
     encounterId: 'MUM-88427',
+    admissionDate: '2025-12-09',
+    losDays: 6.2,
+    wardUnit: 'Nephrology & Medicine',
     patientAlias: 'M. Shaikh (63M)',
     hospitalBranch: 'Thane Hub',
     age: 63,
@@ -950,7 +966,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 86200,
   },
   {
+    patientId: 'UHID-25-10305',
     encounterId: 'MUM-88435',
+    admissionDate: '2025-12-06',
+    losDays: 8.5,
+    wardUnit: 'CTVS Post-Op Ward',
     patientAlias: 'A. Nair (66M)',
     hospitalBranch: 'Andheri East',
     age: 66,
@@ -969,7 +989,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 215000,
   },
   {
+    patientId: 'UHID-25-10621',
     encounterId: 'MUM-88441',
+    admissionDate: '2025-12-11',
+    losDays: 4.6,
+    wardUnit: 'Internal Medicine B',
     patientAlias: 'P. Joshi (59F)',
     hospitalBranch: 'Dadar Central',
     age: 59,
@@ -988,7 +1012,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 64000,
   },
   {
+    patientId: 'UHID-25-10073',
     encounterId: 'MUM-88448',
+    admissionDate: '2025-12-12',
+    losDays: 4.2,
+    wardUnit: 'Coronary Care Ward',
     patientAlias: 'V. Patwardhan (61M)',
     hospitalBranch: 'Bandra West',
     age: 61,
@@ -1007,7 +1035,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 148000,
   },
   {
+    patientId: 'UHID-25-10758',
     encounterId: 'MUM-88453',
+    admissionDate: '2025-12-11',
+    losDays: 4.0,
+    wardUnit: 'Endocrinology & Wound',
     patientAlias: 'K. Sawant (55M)',
     hospitalBranch: 'Thane Hub',
     age: 55,
@@ -1026,7 +1058,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 51400,
   },
   {
+    patientId: 'UHID-25-10249',
     encounterId: 'MUM-88460',
+    admissionDate: '2025-12-13',
+    losDays: 3.3,
+    wardUnit: 'Neurology Telemetry',
     patientAlias: 'N. Mehta (67F)',
     hospitalBranch: 'Andheri East',
     age: 67,
@@ -1045,7 +1081,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 58900,
   },
   {
+    patientId: 'UHID-25-10960',
     encounterId: 'MUM-88469',
+    admissionDate: '2025-12-14',
+    losDays: 2.8,
+    wardUnit: 'Acute Medicine Ward',
     patientAlias: 'A. Sharma (34M)',
     hospitalBranch: 'Andheri East',
     age: 34,
@@ -1064,7 +1104,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 28400,
   },
   {
+    patientId: 'UHID-25-10514',
     encounterId: 'MUM-88474',
+    admissionDate: '2025-12-15',
+    losDays: 1.9,
+    wardUnit: 'GI Surgery Short-Stay',
     patientAlias: 'S. Iyer (41F)',
     hospitalBranch: 'Bandra West',
     age: 41,
@@ -1083,7 +1127,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 44200,
   },
   {
+    patientId: 'UHID-25-11032',
     encounterId: 'MUM-88481',
+    admissionDate: '2025-12-15',
+    losDays: 1.6,
+    wardUnit: 'General Medicine A',
     patientAlias: 'R. Verma (29M)',
     hospitalBranch: 'Thane Hub',
     age: 29,
@@ -1102,7 +1150,11 @@ export const PATIENT_COHORT_ROSTER: PatientCohortRecord[] = [
     netBillInr: 19600,
   },
   {
+    patientId: 'UHID-25-10488',
     encounterId: 'MUM-88489',
+    admissionDate: '2025-12-14',
+    losDays: 2.1,
+    wardUnit: 'ENT & Head-Neck',
     patientAlias: 'D. Gokhale (48F)',
     hospitalBranch: 'Dadar Central',
     age: 48,

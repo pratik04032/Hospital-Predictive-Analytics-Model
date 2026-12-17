@@ -1,9 +1,26 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpRight, Download, Filter } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpRight,
+  Download,
+  Filter,
+  Search,
+  X,
+} from 'lucide-react';
 import { PATIENT_COHORT_ROSTER, type PatientCohortRecord } from '../data/analyticsData';
 import type { AlertPreference, HospitalBranch } from '../lib/firebase';
 import { downloadTextFile } from '../lib/deliverables';
 import type { CohortTierFilter } from './RiskDistributionHistogram';
+
+export type CohortSortColumn =
+  | 'patientId'
+  | 'admissionDate'
+  | 'hospitalBranch'
+  | 'predictedProb';
+
+export type SortDirection = 'asc' | 'desc';
 
 interface PatientRiskCohortFilterProps {
   selectedTier: CohortTierFilter;
@@ -20,25 +37,48 @@ const TIER_PROTOCOLS: Record<
 > = {
   All: {
     title: 'All Active Pre-Discharge Cohorts',
-    protocol: 'Showing combined T-24h discharge triage queue across High, Moderate, and Low cohorts.',
+    protocol:
+      'Showing combined T-24h discharge triage queue across High, Moderate, and Low cohorts.',
     sla: 'Daily 08:00 IST Ward Huddle',
   },
   High: {
     title: 'High Risk Cohort (p >= 55%)',
-    protocol: 'Reserve step-down buffer bed, assign transitional care nurse, 48h tele-call, and Day-3 home lab draw.',
+    protocol:
+      'Reserve step-down buffer bed, assign transitional care nurse, 48h tele-call, and Day-3 home lab draw.',
     sla: '48h Post-Discharge SLA',
   },
   Moderate: {
     title: 'Moderate Risk Cohort (34% – 54.9%)',
-    protocol: 'Mandatory discharge pharmacist medication reconciliation and Day-5 priority OPD follow-up slot.',
+    protocol:
+      'Mandatory discharge pharmacist medication reconciliation and Day-5 priority OPD follow-up slot.',
     sla: 'Day-5 OPD Follow-Up SLA',
   },
   Low: {
     title: 'Low Risk Cohort (p < 34%)',
-    protocol: 'Standard clinical discharge summary and automated Day-7 WhatsApp symptom verification.',
+    protocol:
+      'Standard clinical discharge summary and automated Day-7 WhatsApp symptom verification.',
     sla: 'Day-7 Automated Check',
   },
 };
+
+const SORT_LABELS: Record<CohortSortColumn, string> = {
+  patientId: 'Patient ID',
+  admissionDate: 'Admission Date',
+  hospitalBranch: 'Hospital Branch',
+  predictedProb: '30d Readmission Probability',
+};
+
+function formatDisplayDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  if (!year || !month || !day) return isoDate;
+  const dateObj = new Date(Date.UTC(year, month - 1, day));
+  return dateObj.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
 
 export function PatientRiskCohortFilter({
   selectedTier,
@@ -48,6 +88,9 @@ export function PatientRiskCohortFilter({
   onInspectPatient,
   alertPreference,
 }: PatientRiskCohortFilterProps) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortColumn, setSortColumn] = useState<CohortSortColumn>('predictedProb');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [exportStatus, setExportStatus] = useState<string | null>(null);
 
   const countsByTier = useMemo(() => {
@@ -63,14 +106,60 @@ export function PatientRiskCohortFilter({
     };
   }, [selectedBranch]);
 
-  const filteredPatients = useMemo(() => {
-    return PATIENT_COHORT_ROSTER.filter((p) => {
+  function handleSort(column: CohortSortColumn) {
+    if (sortColumn === column) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortColumn(column);
+      setSortDirection(
+        column === 'predictedProb' || column === 'admissionDate' ? 'desc' : 'asc',
+      );
+    }
+  }
+
+  const filteredAndSortedPatients = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+
+    const filtered = PATIENT_COHORT_ROSTER.filter((p) => {
       const matchesTier = selectedTier === 'All' || p.riskTier === selectedTier;
       const matchesBranch =
         selectedBranch === 'All Hospitals' || p.hospitalBranch === selectedBranch;
-      return matchesTier && matchesBranch;
+
+      if (!matchesTier || !matchesBranch) return false;
+      if (!normalizedQuery) return true;
+
+      return (
+        p.patientId.toLowerCase().includes(normalizedQuery) ||
+        p.encounterId.toLowerCase().includes(normalizedQuery) ||
+        p.patientAlias.toLowerCase().includes(normalizedQuery) ||
+        p.hospitalBranch.toLowerCase().includes(normalizedQuery) ||
+        p.wardUnit.toLowerCase().includes(normalizedQuery) ||
+        p.diagnosisText.toLowerCase().includes(normalizedQuery)
+      );
     });
-  }, [selectedTier, selectedBranch]);
+
+    const directionMultiplier = sortDirection === 'asc' ? 1 : -1;
+
+    return [...filtered].sort((a, b) => {
+      let comparison = 0;
+
+      if (sortColumn === 'patientId') {
+        comparison = a.patientId.localeCompare(b.patientId);
+      } else if (sortColumn === 'admissionDate') {
+        comparison = a.admissionDate.localeCompare(b.admissionDate);
+      } else if (sortColumn === 'hospitalBranch') {
+        comparison = a.hospitalBranch.localeCompare(b.hospitalBranch);
+      } else {
+        comparison = a.predictedProb - b.predictedProb;
+      }
+
+      if (comparison !== 0) {
+        return comparison * directionMultiplier;
+      }
+
+      return b.predictedProb - a.predictedProb;
+    });
+  }, [selectedTier, selectedBranch, searchQuery, sortColumn, sortDirection]);
 
   const activeProtocol = TIER_PROTOCOLS[selectedTier];
 
@@ -81,6 +170,22 @@ export function PatientRiskCohortFilter({
         ? 'text-amber-700'
         : 'text-teal-800';
 
+  function renderSortIcon(column: CohortSortColumn) {
+    if (sortColumn !== column) {
+      return <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />;
+    }
+    return sortDirection === 'asc' ? (
+      <ArrowUp className="w-3.5 h-3.5 text-teal-800" />
+    ) : (
+      <ArrowDown className="w-3.5 h-3.5 text-teal-800" />
+    );
+  }
+
+  function ariaSortFor(column: CohortSortColumn): 'ascending' | 'descending' | 'none' {
+    if (sortColumn !== column) return 'none';
+    return sortDirection === 'asc' ? 'ascending' : 'descending';
+  }
+
   function escapeCsvCell(raw: string | number): string {
     const str = String(raw);
     const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
@@ -88,14 +193,18 @@ export function PatientRiskCohortFilter({
   }
 
   function handleExportCsv() {
-    if (filteredPatients.length === 0) return;
+    if (filteredAndSortedPatients.length === 0) return;
 
     const headers = [
+      'Patient ID',
       'Encounter ID',
+      'Admission Date',
       'Patient',
       'Age',
       'Hospital Branch',
-      'Risk Score (%)',
+      'Ward Unit',
+      'LOS (Days)',
+      'Predicted 30d Readmission Prob (%)',
       'Risk Tier',
       'Alert Status',
       'Clinical Note',
@@ -108,7 +217,7 @@ export function PatientRiskCohortFilter({
       'Assigned Owner',
     ];
 
-    const rows = filteredPatients.map((p) => {
+    const rows = filteredAndSortedPatients.map((p) => {
       const isAlertTriggered =
         Boolean(alertPreference?.alertsEnabled) &&
         (alertPreference?.hospitalScope === 'All Hospitals' ||
@@ -122,10 +231,14 @@ export function PatientRiskCohortFilter({
         : 'Standard Queue';
 
       return [
+        p.patientId,
         p.encounterId,
+        p.admissionDate,
         p.patientAlias,
         p.age,
         p.hospitalBranch,
+        p.wardUnit,
+        p.losDays.toFixed(1),
         (p.predictedProb * 100).toFixed(1),
         `${p.riskTier} Risk`,
         alertLabel,
@@ -146,41 +259,45 @@ export function PatientRiskCohortFilter({
     const branchSlug = selectedBranch.toLowerCase().replace(/\s+/g, '-');
     const tierSlug = selectedTier.toLowerCase();
     const dateStamp = new Date().toISOString().slice(0, 10);
-    const filename = `sahyadri-nursing-handover-${branchSlug}-${tierSlug}-${dateStamp}.csv`;
+    const filename = `sahyadri-patient-cohort-${branchSlug}-${tierSlug}-${dateStamp}.csv`;
 
     downloadTextFile(filename, csvContent, 'text/csv;charset=utf-8');
     setExportStatus(
-      `Downloaded ${filteredPatients.length} ${
+      `Downloaded ${filteredAndSortedPatients.length} ${
         selectedTier === 'All' ? '' : `${selectedTier} Risk `
-      }patient ${filteredPatients.length === 1 ? 'record' : 'records'} (${filename}).`,
+      }patient ${filteredAndSortedPatients.length === 1 ? 'record' : 'records'} (${filename}).`,
     );
   }
 
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-5">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-teal-800 mb-1">
             <Filter className="w-3.5 h-3.5" />
-            <span>Patient Risk Tier Segmentation</span>
+            <span>Patient Cohort Registry &amp; Discharge Triage</span>
           </div>
           <h2 className="text-lg font-semibold text-slate-900">
-            Targeted Clinical Intervention Queue by Risk Cohort
+            Patient Cohort Data Table &amp; Targeted Intervention Queue
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Segment T-24h pre-discharge patients into High, Moderate, and Low risk cohorts; selection syncs with the risk histogram and saved cases.
+            Sort active T-24h admissions by Patient ID, admission date, Mumbai hospital branch, or predicted 30-day readmission probability.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Risk Tier Filter Segmented Control */}
-          <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg" role="group" aria-label="Filter patients by risk tier">
+          <div
+            className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg"
+            role="group"
+            aria-label="Filter patients by risk tier"
+          >
             {(
               [
                 ['All', `All (${countsByTier.All})`],
-                ['High', `Emergency · High (${countsByTier.High})`],
-                ['Moderate', `Urgent · Moderate (${countsByTier.Moderate})`],
-                ['Low', `Routine · Low (${countsByTier.Low})`],
+                ['High', `High (${countsByTier.High})`],
+                ['Moderate', `Moderate (${countsByTier.Moderate})`],
+                ['Low', `Low (${countsByTier.Low})`],
               ] as const
             ).map(([tier, label]) => (
               <button
@@ -220,7 +337,7 @@ export function PatientRiskCohortFilter({
           <button
             type="button"
             onClick={handleExportCsv}
-            disabled={filteredPatients.length === 0}
+            disabled={filteredAndSortedPatients.length === 0}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-teal-700 text-white rounded-lg hover:bg-teal-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
@@ -229,13 +346,41 @@ export function PatientRiskCohortFilter({
         </div>
       </div>
 
-      {/* Active Cohort Intervention Banner (clean hairline separation, no thick left border) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-3.5 border-b border-slate-200 text-xs">
-        <div>
+      {/* Active Cohort SLA Banner + Search & Sort Status Strip */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 py-3 border-b border-slate-200 text-xs">
+        <div className="min-w-0">
           <span className="font-semibold text-slate-900">{activeProtocol.title}: </span>
           <span className="text-slate-600">{activeProtocol.protocol}</span>
+          <span className="ml-2 font-mono text-slate-500">[{activeProtocol.sla}]</span>
         </div>
-        <span className="font-mono text-slate-600 shrink-0">{activeProtocol.sla}</span>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="relative w-64">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search ID, name, ward, or dx..."
+              aria-label="Search patient cohort table"
+              className="w-full pl-8 pr-7 py-1.5 text-xs border border-slate-200 rounded-md bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search query"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          <div className="text-[11px] font-mono tabular-nums text-slate-500 whitespace-nowrap">
+            {filteredAndSortedPatients.length} of {PATIENT_COHORT_ROSTER.length} rows ·{' '}
+            {SORT_LABELS[sortColumn]} ({sortDirection.toUpperCase()})
+          </div>
+        </div>
       </div>
 
       {exportStatus && (
@@ -244,73 +389,187 @@ export function PatientRiskCohortFilter({
         </div>
       )}
 
-      {/* Filtered Cohort Table */}
+      {/* Detailed Sortable Patient Cohort Table */}
       <div className="overflow-x-auto pt-2">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 text-xs text-slate-500">
-              <th className="py-2.5 pr-4 font-medium">Encounter · Patient</th>
-              <th className="py-2.5 pr-4 font-medium">Hospital</th>
-              <th className="py-2.5 pr-4 font-medium">Clinical Note</th>
-              <th className="py-2.5 pr-4 font-medium text-right">Risk Score</th>
-              <th className="py-2.5 pr-4 font-medium">Targeted Intervention &amp; Owner</th>
+              <th className="py-2.5 pr-4 font-medium" aria-sort={ariaSortFor('patientId')}>
+                <button
+                  type="button"
+                  onClick={() => handleSort('patientId')}
+                  className={`inline-flex items-center gap-1.5 hover:text-slate-900 transition-colors whitespace-nowrap ${
+                    sortColumn === 'patientId' ? 'text-teal-800 font-semibold' : 'text-slate-600'
+                  }`}
+                >
+                  <span>Patient ID &amp; Name</span>
+                  {renderSortIcon('patientId')}
+                </button>
+              </th>
+              <th className="py-2.5 pr-4 font-medium" aria-sort={ariaSortFor('admissionDate')}>
+                <button
+                  type="button"
+                  onClick={() => handleSort('admissionDate')}
+                  className={`inline-flex items-center gap-1.5 hover:text-slate-900 transition-colors whitespace-nowrap ${
+                    sortColumn === 'admissionDate'
+                      ? 'text-teal-800 font-semibold'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  <span>Admission Date</span>
+                  {renderSortIcon('admissionDate')}
+                </button>
+              </th>
+              <th className="py-2.5 pr-4 font-medium" aria-sort={ariaSortFor('hospitalBranch')}>
+                <button
+                  type="button"
+                  onClick={() => handleSort('hospitalBranch')}
+                  className={`inline-flex items-center gap-1.5 hover:text-slate-900 transition-colors whitespace-nowrap ${
+                    sortColumn === 'hospitalBranch'
+                      ? 'text-teal-800 font-semibold'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  <span>Hospital Branch</span>
+                  {renderSortIcon('hospitalBranch')}
+                </button>
+              </th>
+              <th className="py-2.5 pr-4 font-medium">Clinical Profile &amp; Top SHAP Driver</th>
+              <th
+                className="py-2.5 pr-4 font-medium text-right"
+                aria-sort={ariaSortFor('predictedProb')}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSort('predictedProb')}
+                  className={`inline-flex items-center justify-end gap-1.5 hover:text-slate-900 transition-colors whitespace-nowrap ${
+                    sortColumn === 'predictedProb'
+                      ? 'text-teal-800 font-semibold'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  <span>30d Readmit Prob.</span>
+                  {renderSortIcon('predictedProb')}
+                </button>
+              </th>
+              <th className="py-2.5 pr-4 font-medium">Intervention &amp; Owner</th>
               <th className="py-2.5 text-right font-medium">Inspect</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filteredPatients.length === 0 ? (
+            {filteredAndSortedPatients.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-6 text-center text-xs text-slate-500">
-                  No pre-discharge patients match this risk tier and hospital combination.
+                <td colSpan={7} className="py-8 text-center text-xs text-slate-500">
+                  No pre-discharge patients match the active tier, hospital, or search filter.
                 </td>
               </tr>
             ) : (
-              filteredPatients.map((p) => (
-                <tr key={p.encounterId} className="hover:bg-slate-50/70">
-                  <td className="py-3 pr-4">
-                    <div className="font-medium text-slate-900">{p.patientAlias}</div>
-                    <div className="text-[11px] font-mono text-slate-500">{p.encounterId}</div>
-                  </td>
-                  <td className="py-3 pr-4 text-xs text-slate-700 whitespace-nowrap">
-                    {p.hospitalBranch}
-                  </td>
-                  <td className="py-3 pr-4 text-xs text-slate-600 max-w-xs">
-                    <div className="truncate">{p.diagnosisText}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">{p.topDriver}</div>
-                  </td>
-                  <td className="py-3 pr-4 text-right whitespace-nowrap">
-                    <div className={`font-mono tabular-nums font-semibold ${tierTextColor(p.riskTier)}`}>
-                      {(p.predictedProb * 100).toFixed(1)}%
-                    </div>
-                    <div className={`text-[11px] font-medium ${tierTextColor(p.riskTier)}`}>
-                      {p.riskTier} Risk
-                    </div>
-                    {alertPreference?.alertsEnabled &&
-                      (alertPreference.hospitalScope === 'All Hospitals' ||
-                        alertPreference.hospitalScope === p.hospitalBranch) &&
-                      p.predictedProb >= alertPreference.highRiskThreshold && (
+              filteredAndSortedPatients.map((p) => {
+                const probPct = (p.predictedProb * 100).toFixed(1);
+                const isAlertTriggered =
+                  Boolean(alertPreference?.alertsEnabled) &&
+                  (alertPreference?.hospitalScope === 'All Hospitals' ||
+                    alertPreference?.hospitalScope === p.hospitalBranch) &&
+                  p.predictedProb >= (alertPreference?.highRiskThreshold ?? 1);
+
+                return (
+                  <tr key={p.patientId} className="hover:bg-slate-50/70 align-top">
+                    <td className="py-3 pr-4 whitespace-nowrap">
+                      <div className="font-mono tabular-nums text-xs font-semibold text-slate-900">
+                        {p.patientId}
+                      </div>
+                      <div className="text-xs font-medium text-slate-800 mt-0.5">
+                        {p.patientAlias}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-500">
+                        Enc {p.encounterId}
+                      </div>
+                    </td>
+                    <td className="py-3 pr-4 whitespace-nowrap">
+                      <div className="font-mono tabular-nums text-xs font-medium text-slate-900">
+                        {formatDisplayDate(p.admissionDate)}
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+                        LOS {p.losDays.toFixed(1)}d · Prior {p.daysSinceLastAdmission}d
+                      </div>
+                    </td>
+                    <td className="py-3 pr-4 whitespace-nowrap">
+                      <div className="text-xs font-medium text-slate-900">
+                        {p.hospitalBranch}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">{p.wardUnit}</div>
+                    </td>
+                    <td className="py-3 pr-4 text-xs text-slate-700 min-w-[230px] max-w-xs">
+                      <div className="line-clamp-2">{p.diagnosisText}</div>
+                      <div className="text-[11px] text-slate-500 mt-1 flex flex-wrap gap-x-2">
+                        <span>{p.topDriver}</span>
+                        <span className="font-mono tabular-nums">
+                          Cr {p.priorCreatinineMgDl.toFixed(2)} · Abn {p.abnormalLabPanels180d}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 pr-4 text-right whitespace-nowrap">
+                      <div
+                        className={`font-mono tabular-nums text-sm font-semibold ${tierTextColor(
+                          p.riskTier,
+                        )}`}
+                      >
+                        {probPct}%
+                      </div>
+                      <div className="mt-1 flex items-center justify-end gap-1.5">
+                        <svg
+                          width="64"
+                          height="6"
+                          viewBox="0 0 64 6"
+                          aria-hidden="true"
+                          className="shrink-0"
+                        >
+                          <rect x="0" y="0" width="64" height="6" rx="2" fill="#f1f5f9" />
+                          <rect
+                            x="0"
+                            y="0"
+                            width={Math.max(4, Math.min(64, Math.round(p.predictedProb * 64)))}
+                            height="6"
+                            rx="2"
+                            fill={
+                              p.riskTier === 'High'
+                                ? '#dc2626'
+                                : p.riskTier === 'Moderate'
+                                  ? '#d97706'
+                                  : '#0f766e'
+                            }
+                          />
+                        </svg>
+                      </div>
+                      <div className={`text-[11px] font-medium mt-0.5 ${tierTextColor(p.riskTier)}`}>
+                        {p.riskTier} Risk
+                      </div>
+                      {isAlertTriggered && (
                         <div className="text-[11px] font-medium text-red-700 mt-0.5">
-                          {alertPreference.dispatchChannel} Alert (&ge;{' '}
-                          {Math.round(alertPreference.highRiskThreshold * 100)}%)
+                          {alertPreference?.dispatchChannel} Alert (&ge;{' '}
+                          {Math.round((alertPreference?.highRiskThreshold ?? 0.55) * 100)}%)
                         </div>
                       )}
-                  </td>
-                  <td className="py-3 pr-4 text-xs text-slate-700 max-w-sm">
-                    <div>{p.recommendedIntervention}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">Owner: {p.assignedOwner}</div>
-                  </td>
-                  <td className="py-3 text-right whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => onInspectPatient(p)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-teal-800 border border-teal-700/30 rounded-md hover:bg-teal-50 transition-colors"
-                    >
-                      Load SHAP
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              ))
+                    </td>
+                    <td className="py-3 pr-4 text-xs text-slate-700 min-w-[220px] max-w-sm">
+                      <div>{p.recommendedIntervention}</div>
+                      <div className="text-[11px] text-slate-500 mt-1">
+                        Owner: {p.assignedOwner}
+                      </div>
+                    </td>
+                    <td className="py-3 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => onInspectPatient(p)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-teal-800 border border-teal-700/30 rounded-md hover:bg-teal-50 transition-colors"
+                      >
+                        Load SHAP
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
