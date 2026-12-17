@@ -42,7 +42,6 @@ export function DataAuditSection() {
         </p>
       </section>
 
-      {/* 3 Data Remediation Pillars */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="text-xs text-slate-500">01. Duplicate Patient IDs</div>
@@ -75,7 +74,6 @@ export function DataAuditSection() {
         </div>
       </section>
 
-      {/* 4-Hospital Cohort EDA Table */}
       <section className="bg-white border border-slate-200 rounded-xl p-5">
         <div className="pb-4 border-b border-slate-200">
           <h2 className="text-base font-semibold text-slate-900">
@@ -134,7 +132,6 @@ export function DataAuditSection() {
         </div>
       </section>
 
-      {/* Free-Text Diagnosis NLP Parser Workbench */}
       <section className="bg-white border border-slate-200 rounded-xl p-5">
         <div className="pb-4 border-b border-slate-200">
           <h2 className="text-base font-semibold text-slate-900">
@@ -203,7 +200,6 @@ export function DataAuditSection() {
         </div>
       </section>
 
-      {/* Time-Aware Split & Leakage Audit */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
@@ -231,7 +227,6 @@ export function DataAuditSection() {
             </div>
           </div>
 
-          {/* Visual Temporal Bar */}
           <div className="my-4">
             <div className="flex h-6 rounded-md overflow-hidden border border-slate-200 text-[11px] font-medium">
               <div className="w-[65%] bg-teal-700 text-white flex items-center justify-center">

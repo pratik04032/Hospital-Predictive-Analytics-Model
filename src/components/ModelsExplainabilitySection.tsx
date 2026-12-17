@@ -40,7 +40,6 @@ export function ModelsExplainabilitySection({
   const [selectedPdpFeature, setSelectedPdpFeature] = useState<string>(PDP_SERIES[0].feature);
   const [selectedCaseId, setSelectedCaseId] = useState<string>(ERROR_CASE_STUDIES[0].caseId);
 
-  // Audit Note form state
   const [noteCategory, setNoteCategory] = useState<SavedAuditNote['category']>('False Negative');
   const [findingSummary, setFindingSummary] = useState('');
   const [mitigationAction, setMitigationAction] = useState('');
@@ -122,7 +121,6 @@ export function ModelsExplainabilitySection({
 
       {subTab === 'benchmark' && (
         <div className="space-y-8">
-          {/* 4-Model Benchmark + PR Curve */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5">
               <div className="pb-4 border-b border-slate-200">
@@ -194,7 +192,6 @@ export function ModelsExplainabilitySection({
             </div>
           </div>
 
-          {/* 12 Engineered Features Table */}
           <div className="bg-white border border-slate-200 rounded-xl p-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
               <div>
@@ -260,7 +257,6 @@ export function ModelsExplainabilitySection({
 
       {subTab === 'explainability' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Global SHAP Ranking */}
           <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5">
             <div className="pb-4 border-b border-slate-200 mb-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -293,7 +289,6 @@ export function ModelsExplainabilitySection({
             </div>
           </div>
 
-          {/* Interactive PDP Explorer */}
           <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5">
             <div className="pb-4 border-b border-slate-200 mb-4">
               <h2 className="text-base font-semibold text-slate-900">
@@ -422,7 +417,6 @@ export function ModelsExplainabilitySection({
             </div>
           </div>
 
-          {/* Firestore Audit Notes Log */}
           <div className="bg-white border border-slate-200 rounded-xl p-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-200">
               <div>

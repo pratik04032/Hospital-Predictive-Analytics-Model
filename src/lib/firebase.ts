@@ -141,6 +141,18 @@ export interface SavedAuditNote {
   updatedAt?: Timestamp | null;
 }
 
+export type AlertDispatchChannel = 'SMS' | 'Email' | 'SMS + Email';
+
+export interface AlertPreference {
+  alertsEnabled: boolean;
+  highRiskThreshold: number;
+  dispatchChannel: AlertDispatchChannel;
+  recipientPhone: string;
+  recipientEmail: string;
+  hospitalScope: 'All Hospitals' | HospitalBranch;
+  updatedAt?: Timestamp | null;
+}
+
 export async function ensureUserProfile(user: User): Promise<void> {
   const path = `users/${user.uid}`;
   const ref = doc(db, 'users', user.uid);
@@ -331,5 +343,59 @@ export async function removeAuditNote(uid: string, noteId: string): Promise<void
     await deleteDoc(doc(db, 'users', uid, 'auditNotes', noteId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function getAlertPreference(uid: string): Promise<AlertPreference | null> {
+  const path = `users/${uid}/alertPreferences/default`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid, 'alertPreferences', 'default'));
+    if (!snap.exists()) return null;
+    const data = snap.data() as AlertPreference;
+    return {
+      alertsEnabled: Boolean(data.alertsEnabled),
+      highRiskThreshold: Number(data.highRiskThreshold ?? 0.55),
+      dispatchChannel: data.dispatchChannel ?? 'SMS + Email',
+      recipientPhone: data.recipientPhone ?? '',
+      recipientEmail: data.recipientEmail ?? '',
+      hospitalScope: data.hospitalScope ?? 'All Hospitals',
+      updatedAt: data.updatedAt ?? null,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveAlertPreference(
+  uid: string,
+  payload: Omit<AlertPreference, 'updatedAt'>,
+): Promise<void> {
+  const path = `users/${uid}/alertPreferences/default`;
+  const ref = doc(db, 'users', uid, 'alertPreferences', 'default');
+  const sanitized = {
+    alertsEnabled: Boolean(payload.alertsEnabled),
+    highRiskThreshold: Math.min(0.9, Math.max(0.3, Number(payload.highRiskThreshold.toFixed(2)))),
+    dispatchChannel: payload.dispatchChannel,
+    recipientPhone: payload.recipientPhone.trim().slice(0, 24),
+    recipientEmail: payload.recipientEmail.trim().slice(0, 160),
+    hospitalScope: payload.hospitalScope,
+  };
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        ownerId: uid,
+        ...sanitized,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        ...sanitized,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

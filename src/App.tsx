@@ -3,11 +3,13 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   auth,
   ensureUserProfile,
+  getAlertPreference,
   listAuditNotes,
   listCapacityPlans,
   listRiskAssessments,
   logOut,
   signInWithGoogle,
+  type AlertPreference,
   type SavedAuditNote,
   type SavedCapacityPlan,
   type SavedRiskAssessment,
@@ -29,6 +31,15 @@ const NAV_ITEMS: { id: ActiveView; label: string }[] = [
   { id: 'deliverables', label: 'Deliverables' },
 ];
 
+const DEFAULT_ALERT_PREFERENCE: AlertPreference = {
+  alertsEnabled: true,
+  highRiskThreshold: 0.55,
+  dispatchChannel: 'SMS + Email',
+  recipientPhone: '+91 98204 51190',
+  recipientEmail: 'ward.triage@sahyadri.org',
+  hospitalScope: 'All Hospitals',
+};
+
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('overview');
   const [user, setUser] = useState<User | null>(null);
@@ -38,6 +49,7 @@ export default function App() {
   const [savedAssessments, setSavedAssessments] = useState<SavedRiskAssessment[]>([]);
   const [capacityPlans, setCapacityPlans] = useState<SavedCapacityPlan[]>([]);
   const [auditNotes, setAuditNotes] = useState<SavedAuditNote[]>([]);
+  const [alertPreference, setAlertPreference] = useState<AlertPreference>(DEFAULT_ALERT_PREFERENCE);
 
   const loadAssessments = useCallback(async (uid: string) => {
     const rows = await listRiskAssessments(uid);
@@ -54,6 +66,18 @@ export default function App() {
     setAuditNotes(rows);
   }, []);
 
+  const loadAlertPreference = useCallback(async (uid: string, email?: string | null) => {
+    const saved = await getAlertPreference(uid);
+    if (saved) {
+      setAlertPreference(saved);
+    } else {
+      setAlertPreference({
+        ...DEFAULT_ALERT_PREFERENCE,
+        recipientEmail: email || DEFAULT_ALERT_PREFERENCE.recipientEmail,
+      });
+    }
+  }, []);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
@@ -66,6 +90,7 @@ export default function App() {
             loadAssessments(firebaseUser.uid),
             loadCapacityPlans(firebaseUser.uid),
             loadAuditNotes(firebaseUser.uid),
+            loadAlertPreference(firebaseUser.uid, firebaseUser.email),
           ]);
         } catch (err) {
           setAuthError(
@@ -76,10 +101,11 @@ export default function App() {
         setSavedAssessments([]);
         setCapacityPlans([]);
         setAuditNotes([]);
+        setAlertPreference(DEFAULT_ALERT_PREFERENCE);
       }
     });
     return unsubscribe;
-  }, [loadAssessments, loadCapacityPlans, loadAuditNotes]);
+  }, [loadAssessments, loadCapacityPlans, loadAuditNotes, loadAlertPreference]);
 
   async function handleAuthAction() {
     setAuthError(null);
@@ -97,10 +123,8 @@ export default function App() {
   return (
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-        {/* Strict 3-Zone Top Bar Contract */}
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200">
           <div className="max-w-[1360px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-            {/* Zone 1: Single text element wordmark */}
             <a
               href="#overview"
               onClick={(e) => {
@@ -112,7 +136,6 @@ export default function App() {
               Sahyadri ReadmitIQ
             </a>
 
-            {/* Zone 2: 5 concise single-line navigation links */}
             <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
               {NAV_ITEMS.map((item) => {
                 const isActive = activeView === item.id;
@@ -133,7 +156,6 @@ export default function App() {
               })}
             </nav>
 
-            {/* Zone 3: 1 Primary Action */}
             <div className="flex items-center shrink-0">
               <button
                 type="button"
@@ -146,7 +168,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Mobile Nav Strip */}
           <div className="md:hidden border-t border-slate-100 px-4 py-2 flex items-center gap-4 overflow-x-auto">
             {NAV_ITEMS.map((item) => (
               <button
@@ -183,6 +204,11 @@ export default function App() {
             <OverviewSection
               user={user}
               savedAssessments={savedAssessments}
+              alertPreference={alertPreference}
+              onAlertPreferenceChange={setAlertPreference}
+              onAlertPreferenceSaved={async () => {
+                if (user) await loadAlertPreference(user.uid, user.email);
+              }}
               onAssessmentsChanged={async () => {
                 if (user) await loadAssessments(user.uid);
               }}

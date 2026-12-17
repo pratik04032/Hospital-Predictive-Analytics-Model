@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { Trash2, Save, CheckCircle2 } from 'lucide-react';
-import { DATASET_SUMMARY } from '../data/analyticsData';
+import { DATASET_SUMMARY, type PatientCohortRecord } from '../data/analyticsData';
 import {
   predictReadmissionRisk,
   type PatientSimulationInput,
@@ -9,11 +9,18 @@ import {
 import {
   saveRiskAssessment,
   removeRiskAssessment,
+  type AlertPreference,
   type HospitalBranch,
   type SavedRiskAssessment,
 } from '../lib/firebase';
 import { ShapWaterfallChart } from './ChartsSvg';
-import { RiskDistributionHistogram } from './RiskDistributionHistogram';
+import {
+  RiskDistributionHistogram,
+  type CohortTierFilter,
+} from './RiskDistributionHistogram';
+import { BedsideVitalsCalculator } from './BedsideVitalsCalculator';
+import { PatientRiskCohortFilter } from './PatientRiskCohortFilter';
+import { AlertPreferencesPanel } from './AlertPreferencesPanel';
 
 const PATIENT_PRESETS: { label: string; input: PatientSimulationInput }[] = [
   {
@@ -91,6 +98,9 @@ const BRANCHES: HospitalBranch[] = ['Bandra West', 'Andheri East', 'Dadar Centra
 interface OverviewSectionProps {
   user: User | null;
   savedAssessments: SavedRiskAssessment[];
+  alertPreference: AlertPreference;
+  onAlertPreferenceChange: (next: AlertPreference) => void;
+  onAlertPreferenceSaved: () => Promise<void>;
   onAssessmentsChanged: () => Promise<void>;
   onRequireSignIn: () => void;
 }
@@ -98,14 +108,51 @@ interface OverviewSectionProps {
 export function OverviewSection({
   user,
   savedAssessments,
+  alertPreference,
+  onAlertPreferenceChange,
+  onAlertPreferenceSaved,
   onAssessmentsChanged,
   onRequireSignIn,
 }: OverviewSectionProps) {
   const [simInput, setSimInput] = useState<PatientSimulationInput>(PATIENT_PRESETS[0].input);
+  const [cohortTierFilter, setCohortTierFilter] = useState<CohortTierFilter>('All');
+  const [cohortBranchFilter, setCohortBranchFilter] = useState<'All Hospitals' | HospitalBranch>(
+    'All Hospitals',
+  );
   const [saving, setSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const simulatorRef = useRef<HTMLElement | null>(null);
 
   const prediction = useMemo(() => predictReadmissionRisk(simInput), [simInput]);
+
+  const filteredSavedAssessments = useMemo(() => {
+    return savedAssessments.filter((item) => {
+      const expectedSavedTier = cohortTierFilter === 'Moderate' ? 'Elevated' : cohortTierFilter;
+      const matchesTier = cohortTierFilter === 'All' || item.riskTier === expectedSavedTier;
+      const matchesBranch =
+        cohortBranchFilter === 'All Hospitals' || item.hospitalBranch === cohortBranchFilter;
+      return matchesTier && matchesBranch;
+    });
+  }, [savedAssessments, cohortTierFilter, cohortBranchFilter]);
+
+  function handleInspectPatient(patient: PatientCohortRecord) {
+    setSimInput({
+      patientAlias: `${patient.patientAlias} · ${patient.encounterId}`,
+      hospitalBranch: patient.hospitalBranch,
+      age: patient.age,
+      diagnosisText: patient.diagnosisText,
+      daysSinceLastAdmission: patient.daysSinceLastAdmission,
+      opdVisits90d: patient.opdVisits90d,
+      abnormalLabPanels180d: patient.abnormalLabPanels180d,
+      abnormalToTotalRatio: patient.abnormalToTotalRatio,
+      icuHoursToLosRatio: patient.icuHoursToLosRatio,
+      priorCreatinineMgDl: patient.priorCreatinineMgDl,
+      netBillInr: patient.netBillInr,
+      creatinineMissing: false,
+    });
+    setSaveFeedback(null);
+    simulatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   async function handleSaveAssessment() {
     if (!user) {
@@ -149,6 +196,9 @@ export function OverviewSection({
       : prediction.riskTier === 'Elevated'
         ? 'text-amber-700'
         : 'text-teal-800';
+
+  const displayTierName =
+    prediction.riskTier === 'Elevated' ? 'Moderate' : prediction.riskTier;
 
   return (
     <div className="space-y-8">
@@ -268,11 +318,41 @@ export function OverviewSection({
         </div>
       </section>
 
+      {/* Interactive Notification Preference Toggle & Custom Threshold Alert Dispatch */}
+      <AlertPreferencesPanel
+        user={user}
+        preference={alertPreference}
+        onPreferenceChange={onAlertPreferenceChange}
+        onSaved={onAlertPreferenceSaved}
+        onRequireSignIn={onRequireSignIn}
+      />
+
+      {/* Interactive Patient Risk Tier Filtering Control & Intervention Queue */}
+      <PatientRiskCohortFilter
+        selectedTier={cohortTierFilter}
+        onSelectTier={setCohortTierFilter}
+        selectedBranch={cohortBranchFilter}
+        onSelectBranch={setCohortBranchFilter}
+        onInspectPatient={handleInspectPatient}
+        alertPreference={alertPreference}
+      />
+
       {/* Interactive Recharts Risk Score Distribution Histogram */}
-      <RiskDistributionHistogram />
+      <RiskDistributionHistogram
+        tierFilter={cohortTierFilter}
+        onTierFilterChange={setCohortTierFilter}
+      />
+
+      {/* Interactive Bedside Vital Signs & Lab Panel Risk Calculator */}
+      <BedsideVitalsCalculator
+        user={user}
+        alertPreference={alertPreference}
+        onSaved={onAssessmentsChanged}
+        onRequireSignIn={onRequireSignIn}
+      />
 
       {/* Live Patient Risk Simulator + Local SHAP Waterfall */}
-      <section className="bg-white border border-slate-200 rounded-xl p-5">
+      <section ref={simulatorRef} className="bg-white border border-slate-200 rounded-xl p-5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-200">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
@@ -307,7 +387,6 @@ export function OverviewSection({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-6">
-          {/* Inputs Column */}
           <div className="lg:col-span-5 space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -481,7 +560,6 @@ export function OverviewSection({
             </div>
           </div>
 
-          {/* Prediction + SHAP Waterfall Column */}
           <div className="lg:col-span-7 flex flex-col justify-between lg:border-l lg:border-slate-200 lg:pl-8">
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-4 pb-4 border-b border-slate-200">
@@ -494,7 +572,7 @@ export function OverviewSection({
                       {(prediction.calibratedProb * 100).toFixed(1)}%
                     </span>
                     <span className={`text-sm font-semibold ${tierStyles}`}>
-                      {prediction.riskTier} Risk Tier
+                      {displayTierName} Risk Tier
                     </span>
                   </div>
                 </div>
@@ -512,6 +590,15 @@ export function OverviewSection({
               <div className="py-3 border-b border-slate-200 text-sm">
                 <span className="text-xs text-slate-500 block mb-0.5">Recommended Ward Action</span>
                 <span className="font-medium text-slate-900">{prediction.recommendedAction}</span>
+                {alertPreference.alertsEnabled &&
+                  (alertPreference.hospitalScope === 'All Hospitals' ||
+                    alertPreference.hospitalScope === simInput.hospitalBranch) &&
+                  prediction.calibratedProb >= alertPreference.highRiskThreshold && (
+                    <p className="mt-1.5 text-xs font-medium text-red-700">
+                      Triggers immediate {alertPreference.dispatchChannel} alert (&ge;{' '}
+                      {Math.round(alertPreference.highRiskThreshold * 100)}% custom threshold).
+                    </p>
+                  )}
               </div>
 
               {saveFeedback && (
@@ -544,7 +631,7 @@ export function OverviewSection({
               Saved Clinical Risk Assessments
             </h2>
             <p className="text-xs text-slate-500">
-              Persisted to your private Firestore clinical workspace
+              Persisted to your private Firestore clinical workspace · Filtered by {cohortTierFilter === 'All' ? 'All Tiers' : `${cohortTierFilter} Risk Tier`}
             </p>
           </div>
           {!user && (
@@ -562,9 +649,11 @@ export function OverviewSection({
           <p className="py-6 text-sm text-slate-500">
             Sign in with Google in the top bar to save and review patient simulation records across sessions.
           </p>
-        ) : savedAssessments.length === 0 ? (
+        ) : filteredSavedAssessments.length === 0 ? (
           <p className="py-6 text-sm text-slate-500">
-            No saved assessments yet. Adjust the simulator above and click Save Scenario to record a case.
+            {savedAssessments.length === 0
+              ? 'No saved assessments yet. Adjust the simulator or bedside calculator above and click Save to record a case.'
+              : `No saved assessments in the ${cohortTierFilter} Risk tier. Switch the risk tier filter above to All to view all ${savedAssessments.length} records.`}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -580,13 +669,13 @@ export function OverviewSection({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {savedAssessments.map((item) => (
+                {filteredSavedAssessments.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50/70">
                     <td className="py-2.5 pr-4 font-medium text-slate-900">{item.patientAlias}</td>
                     <td className="py-2.5 pr-4 text-slate-600">{item.hospitalBranch}</td>
                     <td className="py-2.5 pr-4 text-slate-600 max-w-xs truncate">{item.diagnosisText}</td>
                     <td className="py-2.5 pr-4 text-right font-mono tabular-nums font-semibold text-slate-900">
-                      {(item.predictedProb * 100).toFixed(1)}% · {item.riskTier}
+                      {(item.predictedProb * 100).toFixed(1)}% · {item.riskTier === 'Elevated' ? 'Moderate' : item.riskTier}
                     </td>
                     <td className="py-2.5 pr-4 text-slate-600">{item.topDriver}</td>
                     <td className="py-2.5 text-right">

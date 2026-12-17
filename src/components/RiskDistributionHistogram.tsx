@@ -15,7 +15,8 @@ import type { HospitalBranch } from '../lib/firebase';
 
 type HospitalFilter = 'All Hospitals' | HospitalBranch;
 type LayoutMode = 'stacked' | 'grouped';
-type TierFilter = 'All' | 'Low' | 'Elevated' | 'High';
+export type CohortTierFilter = 'All' | 'Low' | 'Moderate' | 'High';
+type InternalBinTier = 'All' | 'Low' | 'Elevated' | 'High';
 
 const HOSPITAL_SERIES: {
   key: 'bandraWest' | 'andheriEast' | 'dadarCentral' | 'thaneHub';
@@ -76,7 +77,7 @@ function HistogramTooltip({
                 : 'text-teal-800'
           }`}
         >
-          {binRow.riskTier} Tier
+          {binRow.riskTier === 'Elevated' ? 'Moderate' : binRow.riskTier} Tier
         </span>
       </div>
       <div className="space-y-1">
@@ -105,10 +106,26 @@ function HistogramTooltip({
   );
 }
 
-export function RiskDistributionHistogram() {
+interface RiskDistributionHistogramProps {
+  tierFilter?: CohortTierFilter;
+  onTierFilterChange?: (tier: CohortTierFilter) => void;
+}
+
+export function RiskDistributionHistogram({
+  tierFilter: controlledTier,
+  onTierFilterChange,
+}: RiskDistributionHistogramProps = {}) {
   const [hospitalFilter, setHospitalFilter] = useState<HospitalFilter>('All Hospitals');
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('stacked');
-  const [tierFilter, setTierFilter] = useState<TierFilter>('All');
+  const [localTier, setLocalTier] = useState<CohortTierFilter>('All');
+
+  const activeTier = controlledTier ?? localTier;
+  const setActiveTier = (next: CohortTierFilter) => {
+    if (onTierFilterChange) onTierFilterChange(next);
+    else setLocalTier(next);
+  };
+
+  const mappedBinTier: InternalBinTier = activeTier === 'Moderate' ? 'Elevated' : activeTier;
 
   const selectedKey = useMemo(() => {
     const match = HOSPITAL_SERIES.find((h) => h.label === hospitalFilter);
@@ -117,12 +134,12 @@ export function RiskDistributionHistogram() {
 
   const chartData = useMemo(() => {
     return RISK_SCORE_DISTRIBUTION.filter(
-      (row) => tierFilter === 'All' || row.riskTier === tierFilter,
+      (row) => mappedBinTier === 'All' || row.riskTier === mappedBinTier,
     ).map((row) => ({
       ...row,
       selectedCount: selectedKey ? row[selectedKey] : row.total,
     }));
-  }, [selectedKey, tierFilter]);
+  }, [selectedKey, mappedBinTier]);
 
   const tierSummary = useMemo(() => {
     const totals = { low: 0, elevated: 0, high: 0, all: 0 };
@@ -149,7 +166,6 @@ export function RiskDistributionHistogram() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Hospital Filter */}
           <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg">
             {(['All Hospitals', 'Bandra West', 'Andheri East', 'Dadar Central', 'Thane Hub'] as const).map(
               (branch) => (
@@ -169,7 +185,6 @@ export function RiskDistributionHistogram() {
             )}
           </div>
 
-          {/* Stacked vs Grouped Toggle when viewing all 4 hospitals */}
           {hospitalFilter === 'All Hospitals' && (
             <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
               {(
@@ -200,9 +215,9 @@ export function RiskDistributionHistogram() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-4 border-b border-slate-100">
         <button
           type="button"
-          onClick={() => setTierFilter('All')}
+          onClick={() => setActiveTier('All')}
           className={`text-left px-3 py-2 rounded-lg border transition-colors ${
-            tierFilter === 'All'
+            activeTier === 'All'
               ? 'border-slate-900 bg-slate-50'
               : 'border-slate-200 hover:bg-slate-50/70'
           }`}
@@ -215,9 +230,9 @@ export function RiskDistributionHistogram() {
 
         <button
           type="button"
-          onClick={() => setTierFilter(tierFilter === 'Low' ? 'All' : 'Low')}
+          onClick={() => setActiveTier(activeTier === 'Low' ? 'All' : 'Low')}
           className={`text-left px-3 py-2 rounded-lg border transition-colors ${
-            tierFilter === 'Low'
+            activeTier === 'Low'
               ? 'border-teal-700 bg-teal-50/40'
               : 'border-slate-200 hover:bg-slate-50/70'
           }`}
@@ -233,14 +248,14 @@ export function RiskDistributionHistogram() {
 
         <button
           type="button"
-          onClick={() => setTierFilter(tierFilter === 'Elevated' ? 'All' : 'Elevated')}
+          onClick={() => setActiveTier(activeTier === 'Moderate' ? 'All' : 'Moderate')}
           className={`text-left px-3 py-2 rounded-lg border transition-colors ${
-            tierFilter === 'Elevated'
+            activeTier === 'Moderate'
               ? 'border-amber-600 bg-amber-50/40'
               : 'border-slate-200 hover:bg-slate-50/70'
           }`}
         >
-          <div className="text-[11px] text-amber-700 font-medium">Elevated Tier (30–50%)</div>
+          <div className="text-[11px] text-amber-700 font-medium">Moderate Tier (30–50%)</div>
           <div className="text-sm font-semibold font-mono tabular-nums text-slate-900 mt-0.5">
             {tierSummary.elevated.toLocaleString('en-IN')}{' '}
             <span className="text-xs font-normal text-slate-500">
@@ -251,9 +266,9 @@ export function RiskDistributionHistogram() {
 
         <button
           type="button"
-          onClick={() => setTierFilter(tierFilter === 'High' ? 'All' : 'High')}
+          onClick={() => setActiveTier(activeTier === 'High' ? 'All' : 'High')}
           className={`text-left px-3 py-2 rounded-lg border transition-colors ${
-            tierFilter === 'High'
+            activeTier === 'High'
               ? 'border-red-600 bg-red-50/40'
               : 'border-slate-200 hover:bg-slate-50/70'
           }`}
@@ -302,7 +317,7 @@ export function RiskDistributionHistogram() {
                   />
                 }
               />
-              {tierFilter === 'All' && (
+              {activeTier === 'All' && (
                 <ReferenceLine
                   x="30–40%"
                   stroke="#D97706"
@@ -315,7 +330,7 @@ export function RiskDistributionHistogram() {
                   }}
                 />
               )}
-              {tierFilter === 'All' && (
+              {activeTier === 'All' && (
                 <ReferenceLine
                   x="50–60%"
                   stroke="#DC2626"
@@ -355,7 +370,6 @@ export function RiskDistributionHistogram() {
           </ResponsiveContainer>
         </div>
 
-        {/* Legend Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 mt-2 border-t border-slate-100 text-xs text-slate-600">
           {hospitalFilter === 'All Hospitals' ? (
             <div className="flex flex-wrap items-center gap-4">
@@ -377,7 +391,7 @@ export function RiskDistributionHistogram() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block w-2.5 h-2.5 rounded-xs bg-amber-600" />
-                Elevated Tier (30–50%)
+                Moderate Tier (30–50%)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block w-2.5 h-2.5 rounded-xs bg-red-600" />
@@ -386,7 +400,7 @@ export function RiskDistributionHistogram() {
             </div>
           )}
           <span className="text-[11px] text-slate-500">
-            Click a tier card above to isolate Low, Elevated, or High risk tail bins
+            Click a tier card above to isolate Low, Moderate, or High risk tail bins
           </span>
         </div>
       </div>

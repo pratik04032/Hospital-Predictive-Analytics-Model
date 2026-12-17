@@ -223,6 +223,62 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AlertPreference": {
+      "title": "AlertPreference",
+      "description": "Clinician notification preferences for immediate high-risk SMS or email threshold alerts.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "alertsEnabled": {
+          "type": "boolean"
+        },
+        "highRiskThreshold": {
+          "type": "number"
+        },
+        "dispatchChannel": {
+          "type": "string",
+          "enum": ["SMS", "Email", "SMS + Email"]
+        },
+        "recipientPhone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "recipientEmail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "hospitalScope": {
+          "type": "string",
+          "enum": ["All Hospitals", "Bandra West", "Andheri East", "Dadar Central", "Thane Hub"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "alertsEnabled",
+        "highRiskThreshold",
+        "dispatchChannel",
+        "recipientPhone",
+        "recipientEmail",
+        "hospitalScope",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -241,6 +297,10 @@
     "/users/{userId}/auditNotes/{noteId}": {
       "schema": { "$ref": "#/entities/AuditNote" },
       "description": "User-owned error analysis and fairness audit notes."
+    },
+    "/users/{userId}/alertPreferences/{prefId}": {
+      "schema": { "$ref": "#/entities/AlertPreference" },
+      "description": "User-owned high-risk notification threshold and SMS/email dispatch preferences."
     }
   }
 }

@@ -139,7 +139,6 @@ export function PdpCurveChart({ series }: { series: PdpSeries }) {
             </g>
           );
         })}
-        {/* Base rate reference */}
         <line
           x1={pad.left}
           x2={width - pad.right}
@@ -207,7 +206,7 @@ export function PrecisionRecallChart() {
         [0.05, 0.89],
         [0.2, 0.78],
         [0.4, 0.69],
-        [0.584, 0.60],
+        [0.584, 0.6],
         [0.72, 0.48],
         [0.88, 0.29],
         [1.0, 0.146],
@@ -221,7 +220,7 @@ export function PrecisionRecallChart() {
         [0.05, 0.82],
         [0.2, 0.71],
         [0.4, 0.64],
-        [0.512, 0.60],
+        [0.512, 0.6],
         [0.7, 0.41],
         [0.86, 0.24],
         [1.0, 0.146],
@@ -234,7 +233,7 @@ export function PrecisionRecallChart() {
       pts: [
         [0.05, 0.74],
         [0.2, 0.66],
-        [0.448, 0.60],
+        [0.448, 0.6],
         [0.64, 0.38],
         [0.82, 0.21],
         [1.0, 0.146],
@@ -246,7 +245,7 @@ export function PrecisionRecallChart() {
       strokeW: 1.5,
       pts: [
         [0.05, 0.42],
-        [0.241, 0.60],
+        [0.241, 0.6],
         [0.45, 0.22],
         [0.75, 0.17],
         [1.0, 0.146],
@@ -270,7 +269,6 @@ export function PrecisionRecallChart() {
             {(r * 100).toFixed(0)}%
           </text>
         ))}
-        {/* 60% Precision Constraint Line */}
         <line
           x1={pad.left}
           x2={width - pad.right}
@@ -289,7 +287,6 @@ export function PrecisionRecallChart() {
             .join(' ');
           return <path key={c.name} d={d} fill="none" stroke={c.color} strokeWidth={c.strokeW} />;
         })}
-        {/* Champion operating point */}
         <circle cx={xPos(0.584)} cy={yPos(0.6)} r={5} fill="#0f766e" stroke="#ffffff" strokeWidth={2} />
       </svg>
       <div className="flex flex-wrap gap-x-5 gap-y-1.5 mt-2 text-xs text-slate-600">

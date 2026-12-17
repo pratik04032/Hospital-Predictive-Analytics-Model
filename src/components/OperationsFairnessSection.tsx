@@ -82,7 +82,6 @@ export function OperationsFairnessSection({
         </p>
       </section>
 
-      {/* Bed, Staffing & Follow-up Capacity Simulator */}
       <section className="bg-white border border-slate-200 rounded-xl p-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-200">
           <div>
@@ -236,7 +235,6 @@ export function OperationsFairnessSection({
           </div>
         </div>
 
-        {/* Saved Capacity Plans */}
         {user && capacityPlans.length > 0 && (
           <div className="mt-6 pt-5 border-t border-slate-200">
             <h3 className="text-xs font-semibold text-slate-700 mb-2">Saved Capacity Plans</h3>
@@ -287,7 +285,6 @@ export function OperationsFairnessSection({
         )}
       </section>
 
-      {/* Stretch: Fairness, Stability & Recalibration */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5">
           <div className="pb-4 border-b border-slate-200 mb-4">

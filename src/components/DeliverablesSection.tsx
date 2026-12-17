@@ -12,7 +12,6 @@ import {
 export function DeliverablesSection() {
   const [slideIndex, setSlideIndex] = useState(0);
   const [showModelCard, setShowModelCard] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
 
   const slide = DECK_SLIDES[slideIndex];
   const modelCardText = generateModelCardMarkdown();
@@ -45,7 +44,6 @@ export function DeliverablesSection() {
         </p>
       </section>
 
-      {/* 4 Deliverable Artifact Download Row */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between">
           <div>
@@ -167,7 +165,6 @@ export function DeliverablesSection() {
         </div>
       </section>
 
-      {/* Optional Inline Model Card Reader */}
       {showModelCard && (
         <section className="bg-white border border-slate-200 rounded-xl p-6">
           <div className="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
@@ -186,7 +183,6 @@ export function DeliverablesSection() {
         </section>
       )}
 
-      {/* Interactive 8-Slide Executive Findings Deck */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-3.5 border-b border-slate-200 bg-slate-50/70">
           <div className="flex items-center gap-3">
@@ -214,31 +210,17 @@ export function DeliverablesSection() {
           </div>
         </div>
 
-        {/* Slide Stage */}
         <div className="p-6 sm:p-8">
-          {slide.slideNumber === 1 && (
-            <div className="relative rounded-xl overflow-hidden mb-6 h-56 sm:h-64 bg-slate-900">
-              {!imgFailed ? (
-                <img
-                  src="/src/assets/images/mumbai_diagnostic_center_1797472037205.jpg"
-                  alt="Sahyadri Diagnostics & Hospital Network Mumbai clinical atrium"
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgFailed(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-slate-900 via-teal-950 to-slate-800" />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/45 to-transparent flex flex-col justify-end p-6">
+          {slide.slideNumber === 1 ? (
+            <div className="relative rounded-xl overflow-hidden mb-6 h-56 sm:h-64 bg-gradient-to-br from-slate-900 via-teal-950 to-slate-800">
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent flex flex-col justify-end p-6">
                 <p className="text-xs font-medium text-teal-200 mb-1">{slide.kicker}</p>
                 <h3 className="text-xl sm:text-2xl font-semibold text-white max-w-3xl [text-wrap:balance]">
                   {slide.title}
                 </h3>
               </div>
             </div>
-          )}
-
-          {slide.slideNumber !== 1 && (
+          ) : (
             <div className="mb-6">
               <p className="text-xs font-medium text-teal-800 mb-1">{slide.kicker}</p>
               <h3 className="text-xl sm:text-2xl font-semibold text-slate-900 max-w-3xl [text-wrap:balance]">

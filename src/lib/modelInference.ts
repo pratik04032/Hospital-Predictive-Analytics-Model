@@ -70,16 +70,14 @@ function sigmoid(z: number): number {
   return 1 / (1 + Math.exp(-z));
 }
 
-// Piecewise isotonic calibration matching the LightGBM reliability curve
 function applyIsotonicCalibration(rawProb: number, branch: HospitalBranch): number {
-  // Thane Hub had mild under-prediction pre-calibration; branch adjustment aligns ECE <= 0.008
   const branchShift = branch === 'Thane Hub' ? 0.018 : branch === 'Bandra West' ? 0.004 : 0.0;
   const adjusted = Math.min(0.96, Math.max(0.02, rawProb * 1.04 + branchShift));
   return Number(adjusted.toFixed(4));
 }
 
 export function predictReadmissionRisk(input: PatientSimulationInput): PatientPredictionResult {
-  const baseLogOdds = -1.766; // Base prevalence 14.6% -> logit(0.146)
+  const baseLogOdds = -1.766;
   const nlp = extractClinicalNlp(input.diagnosisText);
 
   const lagShap =
@@ -179,7 +177,6 @@ export function predictReadmissionRisk(input: PatientSimulationInput): PatientPr
   const uncalibratedProb = sigmoid(totalLogOdds);
   const calibratedProb = applyIsotonicCalibration(uncalibratedProb, input.hospitalBranch);
 
-  // Convert log-odds contributions proportionally into percentage-point probability attributions
   const totalDeltaProb = calibratedProb - 0.146;
   const totalAbsLogOdds = rawContributions.reduce((acc, c) => acc + Math.abs(c.shapLogOdds), 0) || 1;
   const sumLogOddsDelta = totalLogOdds - baseLogOdds;
@@ -250,25 +247,20 @@ export function computeOperationsPlan(
     matching.reduce((sum, h) => sum + h.readmissionRate30d * h.dailyDischargesAvg, 0) /
     Math.max(1, dailyDischarges);
 
-  // Calibrated precision/recall response curve around optimal operating point threshold=0.34 (P=0.60, R=0.584)
   const deltaT = threshold - 0.34;
   const precision = Math.min(0.84, Math.max(0.32, 0.60 + deltaT * 0.68));
   const recall = Math.min(0.82, Math.max(0.24, 0.584 - deltaT * 0.85));
 
   const truePositivesPerDay = dailyDischarges * avgBaseRate * recall;
   const dailyFlaggedPatients = Math.round(truePositivesPerDay / Math.max(0.1, precision));
-
-  // Clinical efficacy: early follow-up + home lab bundle prevents ~42% of true-positive readmissions
   const preventedPerDay = truePositivesPerDay * 0.42;
   const monthlyPreventedReadmissions = Math.round(preventedPerDay * 30);
 
-  // Bed & staffing sizing
   const bufferBedsReserved = Math.max(2, Math.round(dailyFlaggedPatients * 0.22));
   const nurseFtesAllocated = Number(Math.max(1.5, dailyFlaggedPatients / 6.8).toFixed(1));
   const dailyFollowupCalls = dailyFlaggedPatients;
   const homeLabDrawsPerDay = Math.round(dailyFlaggedPatients * 0.48);
 
-  // Cost model (INR): ₹350 tele-call + ₹1,150 weighted home-lab/med-rec bundle per flagged patient; ₹48,500 saved per prevented readmission
   const dailyInterventionCost = dailyFlaggedPatients * (350 + 0.48 * 1650);
   const annualInterventionCostInr = Math.round(dailyInterventionCost * 365);
   const annualGrossSavingsInr = Math.round(preventedPerDay * 48500 * 365);
@@ -288,5 +280,208 @@ export function computeOperationsPlan(
     annualInterventionCostInr,
     annualGrossSavingsInr,
     annualNetSavingsInr,
+  };
+}
+
+export interface VitalsLabsInput {
+  hospitalBranch: HospitalBranch;
+  age: number;
+  priorAdmission30d: boolean;
+  systolicBp: number;
+  heartRate: number;
+  spo2: number;
+  respiratoryRate: number;
+  temperatureC: number;
+  creatinineMgDl: number;
+  hba1cPct: number;
+  hemoglobinGDl: number;
+  sodiumMEqL: number;
+  bnpPgMl: number;
+}
+
+export interface BiomarkerStatus {
+  key: string;
+  label: string;
+  valueText: string;
+  status: 'Normal' | 'Elevated' | 'Critical';
+  logOddsImpact: number;
+}
+
+export interface VitalsLabsRiskResult {
+  probability: number;
+  riskTier: 'High' | 'Elevated' | 'Low';
+  abnormalCount: number;
+  news2ProxyScore: number;
+  biomarkers: BiomarkerStatus[];
+  topDrivers: BiomarkerStatus[];
+  recommendedAction: string;
+  summaryNote: string;
+}
+
+export function computeVitalsLabsReadmissionRisk(input: VitalsLabsInput): VitalsLabsRiskResult {
+  const baseLogit = -2.05;
+
+  const sbpImpact =
+    input.systolicBp < 90 || input.systolicBp >= 180
+      ? 0.62
+      : input.systolicBp < 100 || input.systolicBp >= 150
+        ? 0.28
+        : -0.08;
+  const sbpStatus: BiomarkerStatus['status'] =
+    input.systolicBp < 90 || input.systolicBp >= 180
+      ? 'Critical'
+      : input.systolicBp < 100 || input.systolicBp >= 150
+        ? 'Elevated'
+        : 'Normal';
+
+  const hrImpact =
+    input.heartRate >= 115 || input.heartRate < 45
+      ? 0.56
+      : input.heartRate >= 100 || input.heartRate < 55
+        ? 0.26
+        : -0.06;
+  const hrStatus: BiomarkerStatus['status'] =
+    input.heartRate >= 115 || input.heartRate < 45
+      ? 'Critical'
+      : input.heartRate >= 100 || input.heartRate < 55
+        ? 'Elevated'
+        : 'Normal';
+
+  const spo2Impact =
+    input.spo2 < 90 ? 0.78 : input.spo2 < 94 ? 0.42 : -0.10;
+  const spo2Status: BiomarkerStatus['status'] =
+    input.spo2 < 90 ? 'Critical' : input.spo2 < 94 ? 'Elevated' : 'Normal';
+
+  const rrImpact =
+    input.respiratoryRate >= 25 || input.respiratoryRate < 9
+      ? 0.54
+      : input.respiratoryRate >= 21
+        ? 0.24
+        : -0.05;
+  const rrStatus: BiomarkerStatus['status'] =
+    input.respiratoryRate >= 25 || input.respiratoryRate < 9
+      ? 'Critical'
+      : input.respiratoryRate >= 21
+        ? 'Elevated'
+        : 'Normal';
+
+  const tempImpact =
+    input.temperatureC >= 38.5 || input.temperatureC < 35.5
+      ? 0.46
+      : input.temperatureC >= 37.8
+        ? 0.21
+        : -0.04;
+  const tempStatus: BiomarkerStatus['status'] =
+    input.temperatureC >= 38.5 || input.temperatureC < 35.5
+      ? 'Critical'
+      : input.temperatureC >= 37.8
+        ? 'Elevated'
+        : 'Normal';
+
+  const creatImpact =
+    input.creatinineMgDl >= 2.2
+      ? 0.72
+      : input.creatinineMgDl >= 1.4
+        ? 0.36
+        : -0.09;
+  const creatStatus: BiomarkerStatus['status'] =
+    input.creatinineMgDl >= 2.2
+      ? 'Critical'
+      : input.creatinineMgDl >= 1.4
+        ? 'Elevated'
+        : 'Normal';
+
+  const hba1cImpact =
+    input.hba1cPct >= 9.0 ? 0.42 : input.hba1cPct >= 7.2 ? 0.19 : -0.05;
+  const hba1cStatus: BiomarkerStatus['status'] =
+    input.hba1cPct >= 9.0 ? 'Critical' : input.hba1cPct >= 7.2 ? 'Elevated' : 'Normal';
+
+  const hbImpact =
+    input.hemoglobinGDl < 8.5 ? 0.58 : input.hemoglobinGDl < 11.0 ? 0.27 : -0.06;
+  const hbStatus: BiomarkerStatus['status'] =
+    input.hemoglobinGDl < 8.5 ? 'Critical' : input.hemoglobinGDl < 11.0 ? 'Elevated' : 'Normal';
+
+  const naImpact =
+    input.sodiumMEqL < 130 || input.sodiumMEqL > 148
+      ? 0.61
+      : input.sodiumMEqL < 135 || input.sodiumMEqL > 145
+        ? 0.29
+        : -0.05;
+  const naStatus: BiomarkerStatus['status'] =
+    input.sodiumMEqL < 130 || input.sodiumMEqL > 148
+      ? 'Critical'
+      : input.sodiumMEqL < 135 || input.sodiumMEqL > 145
+        ? 'Elevated'
+        : 'Normal';
+
+  const bnpImpact =
+    input.bnpPgMl >= 900 ? 0.76 : input.bnpPgMl >= 300 ? 0.39 : -0.10;
+  const bnpStatus: BiomarkerStatus['status'] =
+    input.bnpPgMl >= 900 ? 'Critical' : input.bnpPgMl >= 300 ? 'Elevated' : 'Normal';
+
+  const ageImpact = Math.min(0.42, Math.max(-0.22, (input.age - 55) * 0.014));
+  const priorAdmitImpact = input.priorAdmission30d ? 0.68 : -0.14;
+
+  const biomarkers: BiomarkerStatus[] = [
+    { key: 'spo2', label: 'SpO₂ (Room Air)', valueText: `${input.spo2}%`, status: spo2Status, logOddsImpact: spo2Impact },
+    { key: 'bnp', label: 'NT-proBNP / BNP', valueText: `${input.bnpPgMl} pg/mL`, status: bnpStatus, logOddsImpact: bnpImpact },
+    { key: 'creatinine', label: 'Serum Creatinine', valueText: `${input.creatinineMgDl.toFixed(1)} mg/dL`, status: creatStatus, logOddsImpact: creatImpact },
+    { key: 'sbp', label: 'Systolic BP', valueText: `${input.systolicBp} mmHg`, status: sbpStatus, logOddsImpact: sbpImpact },
+    { key: 'sodium', label: 'Serum Sodium', valueText: `${input.sodiumMEqL} mEq/L`, status: naStatus, logOddsImpact: naImpact },
+    { key: 'hb', label: 'Hemoglobin', valueText: `${input.hemoglobinGDl.toFixed(1)} g/dL`, status: hbStatus, logOddsImpact: hbImpact },
+    { key: 'hr', label: 'Heart Rate', valueText: `${input.heartRate} bpm`, status: hrStatus, logOddsImpact: hrImpact },
+    { key: 'rr', label: 'Respiratory Rate', valueText: `${input.respiratoryRate} /min`, status: rrStatus, logOddsImpact: rrImpact },
+    { key: 'temp', label: 'Body Temperature', valueText: `${input.temperatureC.toFixed(1)} °C`, status: tempStatus, logOddsImpact: tempImpact },
+    { key: 'hba1c', label: 'HbA1c', valueText: `${input.hba1cPct.toFixed(1)}%`, status: hba1cStatus, logOddsImpact: hba1cImpact },
+  ];
+
+  const totalLogit =
+    baseLogit +
+    ageImpact +
+    priorAdmitImpact +
+    biomarkers.reduce((sum, item) => sum + item.logOddsImpact, 0);
+
+  const rawProb = sigmoid(totalLogit);
+  const probability = applyIsotonicCalibration(rawProb, input.hospitalBranch);
+
+  const abnormalCount = biomarkers.filter((b) => b.status !== 'Normal').length;
+  const news2ProxyScore = biomarkers.reduce(
+    (sum, b) => sum + (b.status === 'Critical' ? 2 : b.status === 'Elevated' ? 1 : 0),
+    0,
+  );
+
+  const riskTier: 'High' | 'Elevated' | 'Low' =
+    probability >= 0.55 ? 'High' : probability >= 0.34 ? 'Elevated' : 'Low';
+
+  const topDrivers = [...biomarkers]
+    .sort((a, b) => b.logOddsImpact - a.logOddsImpact)
+    .slice(0, 3);
+
+  const recommendedAction =
+    riskTier === 'High'
+      ? 'Hold discharge for stabilization review; reserve step-down bed + schedule 48h RN call & Day-3 home lab draw.'
+      : riskTier === 'Elevated'
+        ? 'Clear for discharge with pharmacist med-reconciliation + Day-5 OPD lab repeat.'
+        : 'Routine discharge; automated Day-7 symptom check.';
+
+  const abnormalLabels = biomarkers
+    .filter((b) => b.status !== 'Normal')
+    .slice(0, 3)
+    .map((b) => `${b.label} ${b.valueText}`);
+
+  const summaryNote =
+    abnormalLabels.length > 0
+      ? `Vitals/Labs: ${abnormalLabels.join(', ')}${input.priorAdmission30d ? ' + prior 30d admit' : ''}`
+      : `Stable discharge vitals & labs (Age ${input.age})`;
+
+  return {
+    probability,
+    riskTier,
+    abnormalCount,
+    news2ProxyScore,
+    biomarkers,
+    topDrivers,
+    recommendedAction,
+    summaryNote,
   };
 }
