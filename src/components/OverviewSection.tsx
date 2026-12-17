@@ -13,6 +13,7 @@ import {
   type SavedRiskAssessment,
 } from '../lib/firebase';
 import { ShapWaterfallChart } from './ChartsSvg';
+import { RiskDistributionHistogram } from './RiskDistributionHistogram';
 
 const PATIENT_PRESETS: { label: string; input: PatientSimulationInput }[] = [
   {
@@ -266,6 +267,9 @@ export function OverviewSection({
           </table>
         </div>
       </section>
+
+      {/* Interactive Recharts Risk Score Distribution Histogram */}
+      <RiskDistributionHistogram />
 
       {/* Live Patient Risk Simulator + Local SHAP Waterfall */}
       <section className="bg-white border border-slate-200 rounded-xl p-5">

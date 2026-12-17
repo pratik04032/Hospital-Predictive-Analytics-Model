@@ -846,3 +846,28 @@ export const DECK_SLIDES: SlideContent[] = [
       'Close with clear ownership: nursing supervisors receive the T-24h shortlist every morning at 08:00 IST.',
   },
 ];
+
+export interface RiskHistogramBin {
+  bin: string;
+  midpointPct: number;
+  riskTier: 'Low' | 'Elevated' | 'High';
+  bandraWest: number;
+  andheriEast: number;
+  dadarCentral: number;
+  thaneHub: number;
+  total: number;
+}
+
+export const RISK_SCORE_DISTRIBUTION: RiskHistogramBin[] = [
+  { bin: '0–10%', midpointPct: 5, riskTier: 'Low', bandraWest: 42600, andheriEast: 45800, dadarCentral: 34600, thaneHub: 37400, total: 160400 },
+  { bin: '10–20%', midpointPct: 15, riskTier: 'Low', bandraWest: 36400, andheriEast: 34900, dadarCentral: 28900, thaneHub: 27800, total: 128000 },
+  { bin: '20–30%', midpointPct: 25, riskTier: 'Low', bandraWest: 21800, andheriEast: 19200, dadarCentral: 16900, thaneHub: 14800, total: 72700 },
+  { bin: '30–40%', midpointPct: 35, riskTier: 'Elevated', bandraWest: 12100, andheriEast: 10200, dadarCentral: 9320, thaneHub: 7640, total: 39260 },
+  { bin: '40–50%', midpointPct: 45, riskTier: 'Elevated', bandraWest: 7950, andheriEast: 6420, dadarCentral: 5980, thaneHub: 4680, total: 25030 },
+  { bin: '50–60%', midpointPct: 55, riskTier: 'High', bandraWest: 5120, andheriEast: 4080, dadarCentral: 3760, thaneHub: 2920, total: 15880 },
+  { bin: '60–70%', midpointPct: 65, riskTier: 'High', bandraWest: 3380, andheriEast: 2480, dadarCentral: 2380, thaneHub: 1740, total: 9980 },
+  { bin: '70–80%', midpointPct: 75, riskTier: 'High', bandraWest: 2140, andheriEast: 1460, dadarCentral: 1410, thaneHub: 980, total: 5990 },
+  { bin: '80–90%', midpointPct: 85, riskTier: 'High', bandraWest: 1180, andheriEast: 710, dadarCentral: 740, thaneHub: 480, total: 3110 },
+  { bin: '90–100%', midpointPct: 95, riskTier: 'High', bandraWest: 490, andheriEast: 270, dadarCentral: 290, thaneHub: 180, total: 1230 },
+];
+
