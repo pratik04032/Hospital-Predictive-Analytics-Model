@@ -11,6 +11,7 @@ import {
 } from '../lib/firebase';
 import { CalibrationReliabilityChart } from './ChartsSvg';
 import { BedTurnoverProjectionChart } from './BedTurnoverProjectionChart';
+import { MumbaiPincodeHeatmap } from './MumbaiPincodeHeatmap';
 
 interface OperationsFairnessProps {
   user: User | null;
@@ -296,6 +297,8 @@ export function OperationsFairnessSection({
       </section>
 
       <BedTurnoverProjectionChart branch={branch} threshold={threshold} />
+
+      <MumbaiPincodeHeatmap selectedBranch={branch} onSelectBranch={setBranch} />
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5">
