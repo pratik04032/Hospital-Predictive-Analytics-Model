@@ -285,39 +285,7 @@ export function PatientRiskCohortFilter({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Risk Tier Filter Segmented Control */}
-          <div
-            className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg"
-            role="group"
-            aria-label="Filter patients by risk tier"
-          >
-            {(
-              [
-                ['All', `All (${countsByTier.All})`],
-                ['High', `High (${countsByTier.High})`],
-                ['Moderate', `Moderate (${countsByTier.Moderate})`],
-                ['Low', `Low (${countsByTier.Low})`],
-              ] as const
-            ).map(([tier, label]) => (
-              <button
-                key={tier}
-                type="button"
-                onClick={() => {
-                  onSelectTier(tier);
-                  setExportStatus(null);
-                }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  selectedTier === tier
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <select
             value={selectedBranch}
             onChange={(e) => {
@@ -346,16 +314,106 @@ export function PatientRiskCohortFilter({
         </div>
       </div>
 
-      {/* Active Cohort SLA Banner + Search & Sort Status Strip */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 py-3 border-b border-slate-200 text-xs">
+      {/* Active Cohort SLA Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2.5 border-b border-slate-200 text-xs">
         <div className="min-w-0">
           <span className="font-semibold text-slate-900">{activeProtocol.title}: </span>
           <span className="text-slate-600">{activeProtocol.protocol}</span>
-          <span className="ml-2 font-mono text-slate-500">[{activeProtocol.sla}]</span>
+        </div>
+        <span className="font-mono text-slate-500 shrink-0">{activeProtocol.sla}</span>
+      </div>
+
+      {/* Dedicated Quick-Filter Toggle Bar directly above Cohort Table */}
+      <div
+        role="toolbar"
+        aria-label="Quick-filter patients by risk category"
+        className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 py-3 border-b border-slate-200 bg-slate-50/60 px-3 -mx-1 rounded-b-lg"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-slate-600 mr-1 whitespace-nowrap">
+            Quick Filter:
+          </span>
+
+          {(
+            [
+              {
+                tier: 'All' as const,
+                label: 'All Tiers',
+                count: countsByTier.All,
+                activeCls: 'bg-slate-900 text-white border-slate-900',
+                idleCls: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100',
+              },
+              {
+                tier: 'High' as const,
+                label: 'High Risk (>=55%)',
+                count: countsByTier.High,
+                activeCls: 'bg-red-700 text-white border-red-700',
+                idleCls:
+                  'bg-white text-red-800 border-slate-200 hover:border-red-300 hover:bg-red-50/60',
+              },
+              {
+                tier: 'Moderate' as const,
+                label: 'Moderate Risk (34–54%)',
+                count: countsByTier.Moderate,
+                activeCls: 'bg-amber-600 text-white border-amber-600',
+                idleCls:
+                  'bg-white text-amber-800 border-slate-200 hover:border-amber-300 hover:bg-amber-50/60',
+              },
+              {
+                tier: 'Low' as const,
+                label: 'Low Risk (<34%)',
+                count: countsByTier.Low,
+                activeCls: 'bg-teal-700 text-white border-teal-700',
+                idleCls:
+                  'bg-white text-teal-800 border-slate-200 hover:border-teal-300 hover:bg-teal-50/60',
+              },
+            ] as const
+          ).map((item) => {
+            const isSelected = selectedTier === item.tier;
+            return (
+              <button
+                key={item.tier}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => {
+                  const nextTier =
+                    isSelected && item.tier !== 'All' ? 'All' : item.tier;
+                  onSelectTier(nextTier);
+                  setExportStatus(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                  isSelected ? item.activeCls : item.idleCls
+                }`}
+              >
+                <span>{item.label}</span>
+                <span
+                  className={`font-mono tabular-nums text-[11px] ${
+                    isSelected ? 'opacity-90' : 'text-slate-500'
+                  }`}
+                >
+                  ({item.count})
+                </span>
+              </button>
+            );
+          })}
+
+          {(selectedTier !== 'All' || searchQuery.trim().length > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelectTier('All');
+                setSearchQuery('');
+                setExportStatus(null);
+              }}
+              className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2 whitespace-nowrap shrink-0"
+            >
+              Reset
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <div className="relative w-64">
+          <div className="relative w-60">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
