@@ -4,6 +4,7 @@ import { ArrowRight, Building2, Sparkles, Trash2, Save, CheckCircle2 } from 'luc
 import {
   DATASET_SUMMARY,
   HOSPITAL_COHORTS,
+  MONTHLY_READMISSION_TRENDS,
   type PatientCohortRecord,
 } from '../data/analyticsData';
 import {
@@ -34,6 +35,7 @@ import { CountUpNumber } from './CountUpNumber';
 import { LosRiskScatterPlot } from './LosRiskScatterPlot';
 import { DischargeReadinessChecklist } from './DischargeReadinessChecklist';
 import { RegionalFairnessComparison } from './RegionalFairnessComparison';
+import { KpiReadmissionSparkline } from './KpiReadmissionSparkline';
 
 const PATIENT_PRESETS: { label: string; input: PatientSimulationInput }[] = [
   {
@@ -403,6 +405,100 @@ export function OverviewSection({
     ? `${activeHospitalCohort.branch} · ${(activeHospitalCohort.readmissionRate30d * 100).toFixed(1)}% baseline 30d readmission`
     : activeMetrics.encountersSub;
 
+  const sparklineSeries = useMemo(() => {
+    const readmitPoints = MONTHLY_READMISSION_TRENDS.map((pt) => {
+      if (cohortTierFilter === 'High') {
+        const branchOffset =
+          cohortBranchFilter === 'Bandra West'
+            ? 1.4
+            : cohortBranchFilter === 'Thane Hub'
+              ? -1.2
+              : 0;
+        return { label: pt.month, value: Number((pt.highRiskRatePct + branchOffset).toFixed(1)) };
+      }
+      if (cohortTierFilter === 'Moderate') {
+        return { label: pt.month, value: pt.moderateRiskRatePct };
+      }
+      if (cohortTierFilter === 'Low') {
+        return { label: pt.month, value: pt.lowRiskRatePct };
+      }
+      if (cohortBranchFilter === 'Bandra West') return { label: pt.month, value: pt.bandraWestPct };
+      if (cohortBranchFilter === 'Andheri East') return { label: pt.month, value: pt.andheriEastPct };
+      if (cohortBranchFilter === 'Dadar Central') return { label: pt.month, value: pt.dadarCentralPct };
+      if (cohortBranchFilter === 'Thane Hub') return { label: pt.month, value: pt.thaneHubPct };
+      return { label: pt.month, value: pt.networkRatePct };
+    });
+
+    const branchOverlays =
+      cohortBranchFilter === 'All Hospitals' && cohortTierFilter === 'All'
+        ? [
+            {
+              name: 'BW',
+              stroke: '#0284c7',
+              values: MONTHLY_READMISSION_TRENDS.map((pt) => pt.bandraWestPct),
+            },
+            {
+              name: 'DC',
+              stroke: '#d97706',
+              values: MONTHLY_READMISSION_TRENDS.map((pt) => pt.dadarCentralPct),
+            },
+            {
+              name: 'AE',
+              stroke: '#64748b',
+              values: MONTHLY_READMISSION_TRENDS.map((pt) => pt.andheriEastPct),
+            },
+            {
+              name: 'TH',
+              stroke: '#059669',
+              values: MONTHLY_READMISSION_TRENDS.map((pt) => pt.thaneHubPct),
+            },
+          ]
+        : undefined;
+
+    const tierRecallScale =
+      cohortTierFilter === 'High'
+        ? 1.24
+        : cohortTierFilter === 'Moderate'
+          ? 0.92
+          : cohortTierFilter === 'Low'
+            ? 1.61
+            : 1.0;
+
+    const recallPoints = MONTHLY_READMISSION_TRENDS.map((pt) => ({
+      label: pt.month,
+      value: Number(Math.min(96.5, pt.recallAt60PrecPct * tierRecallScale).toFixed(1)),
+    }));
+
+    const aucShift =
+      cohortBranchFilter === 'Bandra West'
+        ? 0.005
+        : cohortBranchFilter === 'Thane Hub'
+          ? -0.008
+          : 0;
+    const rocAucPoints = MONTHLY_READMISSION_TRENDS.map((pt) => ({
+      label: pt.month,
+      value: Number((pt.rocAuc + aucShift).toFixed(3)),
+    }));
+
+    const calibrationOrReturnPoints = MONTHLY_READMISSION_TRENDS.map((pt) => {
+      if (cohortTierFilter === 'All') {
+        const eceScale = cohortBranchFilter === 'Thane Hub' ? 1.15 : 1.0;
+        return { label: pt.month, value: Number((pt.calibrationEce * eceScale).toFixed(3)) };
+      }
+      if (cohortTierFilter === 'High') return { label: pt.month, value: pt.highRiskRatePct };
+      if (cohortTierFilter === 'Moderate') return { label: pt.month, value: pt.moderateRiskRatePct };
+      return { label: pt.month, value: pt.lowRiskRatePct };
+    });
+
+    return {
+      readmitPoints,
+      branchOverlays,
+      recallPoints,
+      rocAucPoints,
+      calibrationOrReturnPoints,
+    };
+  }, [cohortBranchFilter, cohortTierFilter]);
+
   return (
     <div className="space-y-8">
       {/* Editorial Intro + Interactive Hospital Scope Filter */}
@@ -599,77 +695,146 @@ export function OverviewSection({
           </div>
         </div>
 
-        {/* 4-Column KPI Strip */}
+        {/* 4-Column KPI Strip with Historical Monthly Trend Sparklines */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs text-slate-500">Canonical Encounters</div>
-            <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-              <CountUpNumber
-                key={`enc-${cohortTierFilter}-${cohortBranchFilter}`}
-                value={scopedEncounters}
-                useLocale
-                locale="en-US"
-                durationMs={850}
-              />
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+              <div className="text-xs text-slate-500">Canonical Encounters</div>
+              <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
+                <CountUpNumber
+                  key={`enc-${cohortTierFilter}-${cohortBranchFilter}`}
+                  value={scopedEncounters}
+                  useLocale
+                  locale="en-US"
+                  durationMs={850}
+                />
+              </div>
+              <div className="mt-1 text-xs text-slate-500">{scopedEncountersSub}</div>
             </div>
-            <div className="mt-1 text-xs text-slate-500">{scopedEncountersSub}</div>
+
+            <KpiReadmissionSparkline
+              title={
+                cohortBranchFilter === 'All Hospitals'
+                  ? '30d Readmit Trajectory (4 Hubs)'
+                  : `${cohortBranchFilter} 30d Readmit Trend`
+              }
+              points={sparklineSeries.readmitPoints}
+              overlays={sparklineSeries.branchOverlays}
+              decimals={1}
+              suffix="%"
+              accentTone={
+                cohortTierFilter === 'High'
+                  ? 'red'
+                  : cohortTierFilter === 'Moderate'
+                    ? 'amber'
+                    : 'teal'
+              }
+              lowerIsBetter
+            />
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs text-slate-500">{activeMetrics.primaryMetricLabel}</div>
-            <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-              <CountUpNumber
-                key={`val-${cohortTierFilter}-${cohortBranchFilter}`}
-                value={activeMetrics.valPct}
-                decimals={1}
-                suffix="%"
-                durationMs={850}
-                delayMs={40}
-              />{' '}
-              <span className="text-sm font-normal text-slate-500">val</span> /{' '}
-              <CountUpNumber
-                key={`test-${cohortTierFilter}-${cohortBranchFilter}`}
-                value={activeMetrics.testPct}
-                decimals={1}
-                suffix="%"
-                durationMs={850}
-                delayMs={80}
-              />{' '}
-              <span className="text-sm font-normal text-slate-500">test</span>
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+              <div className="text-xs text-slate-500">{activeMetrics.primaryMetricLabel}</div>
+              <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
+                <CountUpNumber
+                  key={`val-${cohortTierFilter}-${cohortBranchFilter}`}
+                  value={activeMetrics.valPct}
+                  decimals={1}
+                  suffix="%"
+                  durationMs={850}
+                  delayMs={40}
+                />{' '}
+                <span className="text-sm font-normal text-slate-500">val</span> /{' '}
+                <CountUpNumber
+                  key={`test-${cohortTierFilter}-${cohortBranchFilter}`}
+                  value={activeMetrics.testPct}
+                  decimals={1}
+                  suffix="%"
+                  durationMs={850}
+                  delayMs={80}
+                />{' '}
+                <span className="text-sm font-normal text-slate-500">test</span>
+              </div>
+              <div className="mt-1 text-xs text-teal-800 font-medium">{activeMetrics.liftText}</div>
             </div>
-            <div className="mt-1 text-xs text-teal-800 font-medium">{activeMetrics.liftText}</div>
+
+            <KpiReadmissionSparkline
+              title={
+                cohortTierFilter === 'Low'
+                  ? 'Monthly NPV Trajectory'
+                  : 'Monthly Capture Recall Trajectory'
+              }
+              points={sparklineSeries.recallPoints}
+              decimals={1}
+              suffix="%"
+              accentTone="teal"
+              lowerIsBetter={false}
+            />
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs text-slate-500">{activeMetrics.thirdLabel}</div>
-            <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-              <CountUpNumber
-                key={`third-${cohortTierFilter}-${cohortBranchFilter}`}
-                value={activeMetrics.thirdValue}
-                decimals={cohortTierFilter === 'All' ? 1 : 0}
-                suffix={cohortTierFilter === 'All' ? '%' : ''}
-                durationMs={800}
-                delayMs={90}
-              />{' '}
-              <span className="text-sm font-normal text-slate-500">{activeMetrics.thirdUnit}</span>
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+              <div className="text-xs text-slate-500">{activeMetrics.thirdLabel}</div>
+              <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
+                <CountUpNumber
+                  key={`third-${cohortTierFilter}-${cohortBranchFilter}`}
+                  value={activeMetrics.thirdValue}
+                  decimals={cohortTierFilter === 'All' ? 1 : 0}
+                  suffix={cohortTierFilter === 'All' ? '%' : ''}
+                  durationMs={800}
+                  delayMs={90}
+                />{' '}
+                <span className="text-sm font-normal text-slate-500">{activeMetrics.thirdUnit}</span>
+              </div>
+              <div className="mt-1 text-xs text-slate-500">{activeMetrics.thirdSub}</div>
             </div>
-            <div className="mt-1 text-xs text-slate-500">{activeMetrics.thirdSub}</div>
+
+            <KpiReadmissionSparkline
+              title="Monthly ROC-AUC Stability"
+              points={sparklineSeries.rocAucPoints}
+              decimals={3}
+              suffix=""
+              accentTone="slate"
+              lowerIsBetter={false}
+            />
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs text-slate-500">{activeMetrics.fourthLabel}</div>
-            <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
-              {activeMetrics.fourthPrefix}
-              <CountUpNumber
-                key={`fourth-${cohortTierFilter}-${cohortBranchFilter}`}
-                value={activeMetrics.fourthValue}
-                decimals={activeMetrics.fourthDecimals}
-                durationMs={800}
-                delayMs={120}
-              />{' '}
-              <span className="text-sm font-normal text-slate-500">{activeMetrics.fourthUnit}</span>
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+              <div className="text-xs text-slate-500">{activeMetrics.fourthLabel}</div>
+              <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-slate-900">
+                {activeMetrics.fourthPrefix}
+                <CountUpNumber
+                  key={`fourth-${cohortTierFilter}-${cohortBranchFilter}`}
+                  value={activeMetrics.fourthValue}
+                  decimals={activeMetrics.fourthDecimals}
+                  durationMs={800}
+                  delayMs={120}
+                />{' '}
+                <span className="text-sm font-normal text-slate-500">{activeMetrics.fourthUnit}</span>
+              </div>
+              <div className="mt-1 text-xs text-slate-500">{activeMetrics.fourthSub}</div>
             </div>
-            <div className="mt-1 text-xs text-slate-500">{activeMetrics.fourthSub}</div>
+
+            <KpiReadmissionSparkline
+              title={
+                cohortTierFilter === 'All'
+                  ? 'Monthly Calibration Drift (ECE)'
+                  : `${activeMetrics.chipLabel} Cohort Return Rate`
+              }
+              points={sparklineSeries.calibrationOrReturnPoints}
+              decimals={cohortTierFilter === 'All' ? 3 : 1}
+              suffix={cohortTierFilter === 'All' ? '' : '%'}
+              accentTone={
+                cohortTierFilter === 'High'
+                  ? 'red'
+                  : cohortTierFilter === 'Moderate'
+                    ? 'amber'
+                    : 'teal'
+              }
+              lowerIsBetter
+            />
           </div>
         </div>
 

@@ -12,6 +12,7 @@ import {
 } from '../lib/firebase';
 import { ShapWaterfallChart } from './ChartsSvg';
 import { RiskScoreCircularGauge } from './RiskScoreCircularGauge';
+import { VitalsRadarChart } from './VitalsRadarChart';
 
 const DEFAULT_VITALS: VitalsLabsInput = {
   hospitalBranch: 'Bandra West',
@@ -666,31 +667,43 @@ export function BedsideVitalsCalculator({
         </div>
       </div>
 
-      {/* Live SHAP Waterfall Breakdown for Active Bedside Vitals & Lab Score */}
-      <div className="mt-6 pt-5 border-t border-slate-200">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900">
-              SHAP Waterfall Feature Attribution (Active Patient Breakdown)
-            </h3>
-            <p className="text-xs text-slate-500">
-              Top contributing vital signs, lab biomarkers, age, and prior admission drivers shifting risk from the {result.baseRatePct.toFixed(1)}% baseline.
-            </p>
-          </div>
-          <span className="text-xs font-mono tabular-nums text-slate-600 shrink-0">
-            NEWS2 Proxy Score: {result.news2ProxyScore}
-          </span>
+      {/* Interactive Biomarker Radar vs. Threshold + Live SHAP Waterfall Breakdown */}
+      <div className="mt-6 pt-6 border-t border-slate-200 grid grid-cols-1 xl:grid-cols-12 gap-8">
+        <div className="xl:col-span-5">
+          <VitalsRadarChart
+            inputs={inputs}
+            biomarkers={result.biomarkers}
+            riskTier={result.riskTier}
+            hospitalBranch={inputs.hospitalBranch}
+            alertThreshold={alertPreference?.highRiskThreshold ?? 0.55}
+          />
         </div>
 
-        <ShapWaterfallChart
-          baseRatePct={result.baseRatePct}
-          finalProbPct={result.probability * 100}
-          items={result.shapContributions.map((c) => ({
-            label: c.label,
-            valueDisplay: c.valueDisplay,
-            deltaPct: c.probDeltaPct,
-          }))}
-        />
+        <div className="xl:col-span-7 xl:border-l xl:border-slate-200 xl:pl-8">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                SHAP Waterfall Feature Attribution (Active Patient Breakdown)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Top contributing vital signs, lab biomarkers, age, and prior admission drivers shifting risk from the {result.baseRatePct.toFixed(1)}% baseline.
+              </p>
+            </div>
+            <span className="text-xs font-mono tabular-nums text-slate-600 shrink-0">
+              NEWS2 Proxy Score: {result.news2ProxyScore}
+            </span>
+          </div>
+
+          <ShapWaterfallChart
+            baseRatePct={result.baseRatePct}
+            finalProbPct={result.probability * 100}
+            items={result.shapContributions.map((c) => ({
+              label: c.label,
+              valueDisplay: c.valueDisplay,
+              deltaPct: c.probDeltaPct,
+            }))}
+          />
+        </div>
       </div>
     </section>
   );
